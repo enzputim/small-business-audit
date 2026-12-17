@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Small-Business Audit Checklist — 8 Areas, 24 Questions</title>
+<style>
+  @page {
+    size: A4;
+    margin: 13mm 13mm 13mm 13mm;
+    @bottom-left {
+      content: "Small-Business Audit Checklist · Companion to The Mistakes That Sink Small Businesses (2026)";
+      font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; color: #6b7280;
+    }
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "DejaVu Sans", sans-serif; font-size: 7.3pt; color: #14213d; font-weight: bold;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "DejaVu Serif", Georgia, serif; color: #1f2937; font-size: 8.6pt; line-height: 1.4; }
+  h1, h2, h3, .sans, th, .label, .small { font-family: "DejaVu Sans", Arial, sans-serif; }
+  p { margin: 0 0 2mm; }
+
+  .header {
+    background: #0f1b2d; color: #f4efe4; padding: 6mm 8mm 5.5mm; margin-bottom: 3.6mm;
+    border-bottom: 2mm solid #d9a441;
+  }
+  .header .eyebrow { font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; letter-spacing: 0.2em; text-transform: uppercase; color: #d9a441; font-weight: bold; margin-bottom: 2mm; }
+  .header h1 { font-size: 20pt; margin: 0 0 2mm; line-height: 1.1; color: #fbf8f0; }
+  .header .sub { font-size: 9pt; color: #cfd6e2; max-width: 150mm; line-height: 1.42; }
+  .header .tagline { font-family: "DejaVu Sans", sans-serif; font-size: 6.9pt; color: #95a3b8; margin-top: 2.5mm; }
+
+  .intake {
+    border: 0.6pt solid #d8d2c2; background: #fcfbf7; padding: 2.8mm 4mm; margin-bottom: 3.2mm;
+    font-family: "DejaVu Sans", sans-serif; font-size: 7.6pt; line-height: 2.1; color: #374151;
+  }
+  .intake strong { color: #14213d; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm 3.4mm; }
+  .area {
+    border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d;
+    padding: 2.5mm 3mm 2.2mm; background: #ffffff;
+    page-break-inside: avoid;
+  }
+  .area .head { display: flex; align-items: baseline; gap: 2mm; margin-bottom: 0.6mm; }
+  .area .num { font-family: "DejaVu Sans", sans-serif; font-size: 13pt; font-weight: bold; color: #d9a441; line-height: 1; }
+  .area h3 { margin: 0; font-size: 9.2pt; color: #14213d; line-height: 1.22; }
+  .area .desc { font-size: 7.3pt; color: #6b7280; margin-bottom: 1mm; line-height: 1.32; }
+  .area .q { margin: 0.8mm 0 1.2mm; padding-left: 4mm; }
+  .area .q li { margin-bottom: 0.7mm; font-size: 7.9pt; line-height: 1.33; }
+  .area .meta { border-top: 0.5pt dashed #d8d2c2; padding-top: 1.1mm; margin-top: 0.8mm; }
+  .area .meta .lbl {
+    font-family: "DejaVu Sans", sans-serif; font-size: 6pt; font-weight: bold;
+    letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin-bottom: 0.3mm;
+  }
+  .area .meta p { font-size: 7.1pt; line-height: 1.32; color: #4b5563; margin: 0 0 0.7mm; }
+  .scoreline {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: "DejaVu Sans", sans-serif; font-size: 7.2pt; color: #14213d;
+    margin-top: 1.1mm; padding-top: 1mm; border-top: 0.5pt solid #e5e0d3;
+  }
+  .scoreline .boxes { letter-spacing: 0.04em; color: #374151; }
+  .scoreline .notes { color: #9ca3af; font-size: 6.8pt; }
+
+  .full { page-break-before: always; }
+  h2 { font-family: "DejaVu Sans", sans-serif; font-size: 13pt; color: #14213d; margin: 0 0 2.2mm; }
+  h2 .kicker { display: block; font-size: 6.5pt; letter-spacing: 0.2em; text-transform: uppercase; color: #a16207; margin-bottom: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3.5mm; }
+  th { font-family: "DejaVu Sans", sans-serif; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.08em; text-align: left; color: #14213d; border-bottom: 1.1pt solid #14213d; padding: 1.6mm 1.8mm; }
+  td { font-size: 8pt; padding: 2mm 1.8mm; border-bottom: 0.5pt solid #e5e0d3; vertical-align: top; }
+  td:first-child { font-family: "DejaVu Sans", sans-serif; font-weight: bold; color: #14213d; }
+  td.sc { width: 20mm; text-align: center; font-family: "DejaVu Sans", sans-serif; color: #14213d; }
+  tr.total td { border-top: 1.2pt solid #14213d; border-bottom: none; font-weight: bold; padding-top: 2.4mm; }
+
+  .callout { background: #f6f2e8; border-left: 3pt solid #d9a441; padding: 3.2mm 4mm; margin: 0 0 4mm; }
+  .callout p { margin: 0 0 1.3mm; font-size: 8pt; }
+  .callout p:last-child { margin-bottom: 0; }
+  .email {
+    border: 0.6pt solid #ddd6c6; background: #fcfbf7; padding: 3.5mm 4.2mm;
+    font-size: 8.1pt; line-height: 1.45;
+  }
+  .email .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 6.4pt; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: #a16207; margin-bottom: 1.2mm; }
+  .email .subj { font-family: "DejaVu Sans", sans-serif; font-size: 7.8pt; color: #14213d; font-weight: bold; margin-bottom: 1.5mm; }
+  .email p { margin: 0 0 1.5mm; }
+  .small { font-size: 7.2pt; color: #6b7280; line-height: 1.42; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="eyebrow">Audit instrument · companion to the 2026 research brief</div>
+  <h1>Small-Business Audit Checklist</h1>
+  <div class="sub">Eight areas, 24 questions and one scoring sheet to surface the risks most likely to sink a small business — before they compound.</div>
+  <div class="tagline">Scoring: 0 = no / unknown · 1 = partial · 2 = yes, with evidence seen. Use as a structured conversation guide, not a credit score or a verdict.</div>
+</div>
+
+<div class="intake">
+  <strong>Business:</strong> ______________________________________ &nbsp;&nbsp; <strong>Owner:</strong> ______________________________________ &nbsp;&nbsp; <strong>Date:</strong> ________________<br>
+  <strong>Sector:</strong> __________________________ &nbsp;&nbsp; <strong>Employees:</strong> ______ &nbsp;&nbsp; <strong>Year started:</strong> ______ &nbsp;&nbsp; <strong>Revenue (12 mo):</strong> ______________
+</div>
+
+<div class="grid">
+
+  <div class="area">
+    <div class="head"><div class="num">01</div><h3>Cash cushion</h3></div>
+    <div class="desc">Does the business have room to absorb a bad month?</div>
+    <ol class="q">
+      <li>How many months of fixed costs (rent, payroll, loan payments, utilities) can you cover with cash plus confirmed, unused credit today?</li>
+      <li>If revenue fell 30% for 90 days, which bills would you pay late — and what would that cost in fees, interest and relationships?</li>
+      <li>How much money did the owner put into the business in the last 12 months, and was it planned or an emergency?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>3 months of bank statements · fixed-cost list · loan and credit statements · latest management accounts.</p>
+      <div class="lbl">Red flag</div>
+      <p>Owner transfers mid-month; rent or supplier payments slipping; no separate tax/reserve account.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">02</div><h3>Demand and customers</h3></div>
+    <div class="desc">Are enough people paying enough, often enough?</div>
+    <ol class="q">
+      <li>Can you name ten customers who paid you in the last 90 days — not friends, not free pilots — and why each chose you?</li>
+      <li>What share of this year's revenue came from repeat customers or referrals? Is that share rising or falling?</li>
+      <li>What evidence of demand did you have before committing the last major chunk of cash: pre-orders, paid pilots, signed contracts, or hope?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>Customer list with revenue and dates · repeat/referral breakdown · pipeline or booking list · marketing spend vs. inquiries.</p>
+      <div class="lbl">Red flag</div>
+      <p>Discounting to close; revenue concentrated in one or two customers; no repeat business; love but no purchases.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">03</div><h3>Timing and market dependence</h3></div>
+    <div class="desc">What happens if the trend you are riding slows down?</div>
+    <ol class="q">
+      <li>If your market grew at half the rate you assumed, would the business still break even? At zero growth?</li>
+      <li>Which of your costs are fixed for the next 12 months, and what is the contractual exit cost for each?</li>
+      <li>What is the earliest milestone at which you could stop investing — and what would you do differently then?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>12-month budget and forecast · lease and supplier contracts · customer concentration · pricing assumptions.</p>
+      <div class="lbl">Red flag</div>
+      <p>Forecasts assume recent growth continues; long fixed commitments tied to one trend; no stop-loss milestone.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">04</div><h3>Pricing and unit economics</h3></div>
+    <div class="desc">Does each sale contribute to covering the rent?</div>
+    <ol class="q">
+      <li>What is the contribution margin of your top three products or services, including delivery, fees, returns and your own time?</li>
+      <li>How much did your prices change in the last 12 months compared with your three biggest input costs?</li>
+      <li>Which customers or jobs would you be better off without — and what would happen to profit if you dropped them?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Formula</div>
+      <p>Contribution margin = price − variable cost per unit · Break-even units = fixed costs ÷ contribution margin.</p>
+      <div class="lbl">Ask for / red flag</div>
+      <p><strong>Ask for:</strong> price list · per-product revenue and direct costs · last price changes · 3 largest supplier invoices. <strong>Red flag:</strong> profit flat while sales grow; no margin data by product.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">05</div><h3>Borrowing and debt</h3></div>
+    <div class="desc">Is the money fixing a problem or postponing it?</div>
+    <ol class="q">
+      <li>List every business debt: balance, effective APR including fees, term, collateral and any personal guarantee. What will you pay in total, not per month?</li>
+      <li>How many lenders did you compare before signing the last product, and did you check a bank or credit union first?</li>
+      <li>Is the borrowing financing a specific asset or receivable that will repay it — or is it covering a monthly shortfall?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>Loan and credit-line statements · merchant cash advance agreements · fee schedules · repayment schedule · collateral list.</p>
+      <div class="lbl">Red flag</div>
+      <p>New loan or advance paying last month's bills; effective cost far above headline rate; multiple advances stacked.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">06</div><h3>Business and personal finances</h3></div>
+    <div class="desc">Can you tell if the business makes money — and what the owner is exposed to?</div>
+    <ol class="q">
+      <li>Do you have a dedicated business chequing account and card, and did any business expense run through a personal account last month?</li>
+      <li>Do you pay yourself a planned, documented amount — or take money out whenever cash allows?</li>
+      <li>What is your personal exposure if the business fails tomorrow: guarantees, personal assets pledged, unpaid owner loans, personal cards used for business?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>Account and card list · owner's draw or salary history · personal guarantees and pledged assets · expense samples.</p>
+      <div class="lbl">Red flag</div>
+      <p>Personal card used for stock or bills; ad hoc owner transfers; personal assets pledged without a written record.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">07</div><h3>Insurance and catastrophic risk</h3></div>
+    <div class="desc">Would the policy actually pay for the event that would stop the business?</div>
+    <ol class="q">
+      <li>What are the five events that would stop your business for a month or more — and which named policy line would pay for each?</li>
+      <li>When did you last read the exclusions and deductibles on your property, liability and interruption cover?</li>
+      <li>If your premises or main supplier were unavailable for 90 days, how would you pay fixed costs, and how much of that would insurance cover?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>Policy schedule and wording · exclusions and deductibles · asset/inventory list · main supplier list.</p>
+      <div class="lbl">Red flag</div>
+      <p>"We're covered" without a matching policy line; no interruption cover; key supplier or premises dependency uninsured.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+  <div class="area">
+    <div class="head"><div class="num">08</div><h3>Tools and productivity</h3></div>
+    <div class="desc">Is repetitive work capping how much the business can handle?</div>
+    <ol class="q">
+      <li>Which task takes more than five hours a week, is highly repetitive, and could be checked by a competent outsider?</li>
+      <li>What did you try before, why did it fail, and what changed since — was the problem the tool or the process around it?</li>
+      <li>What number will you track to prove a tool is working: hours saved, error rate, response time, or revenue per employee?</li>
+    </ol>
+    <div class="meta">
+      <div class="lbl">Ask for</div>
+      <p>One-week task/time log · list of software subscriptions and what each is used for · error or rework examples.</p>
+      <div class="lbl">Red flag</div>
+      <p>Licences bought but workflow unchanged; overtime every week; errors fixed by hand; no metric for whether a tool works.</p>
+    </div>
+    <div class="scoreline"><span>SCORE &nbsp; ☐ 0 &nbsp; ☐ 1 &nbsp; ☐ 2</span><span class="notes">notes on back</span></div>
+  </div>
+
+</div>
+
+<!-- ============================ PAGE 3: SCORING + OUTREACH ============================ -->
+<div class="full">
+  <h2><span class="kicker">Scoring &amp; follow-up</span>Scoring sheet</h2>
+
+  <table>
+    <thead>
+      <tr><th>Area</th><th style="width:22mm; text-align:center;">Score (0–2)</th><th>One thing to fix first</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>01 · Cash cushion</td><td class="sc"></td><td></td></tr>
+      <tr><td>02 · Demand and customers</td><td class="sc"></td><td></td></tr>
+      <tr><td>03 · Timing and market dependence</td><td class="sc"></td><td></td></tr>
+      <tr><td>04 · Pricing and unit economics</td><td class="sc"></td><td></td></tr>
+      <tr><td>05 · Borrowing and debt</td><td class="sc"></td><td></td></tr>
+      <tr><td>06 · Business and personal finances</td><td class="sc"></td><td></td></tr>
+      <tr><td>07 · Insurance and catastrophic risk</td><td class="sc"></td><td></td></tr>
+      <tr><td>08 · Tools and productivity</td><td class="sc"></td><td></td></tr>
+      <tr class="total"><td>Total</td><td class="sc">/ 16</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><strong>How to read the total.</strong> This is a conversation aid, not a validated risk model. Always treat a "0" as "unknown" until you have seen the document; an unverified "yes" is not a 2.</p>
+    <p><strong>13–16:</strong> strengths with evidence — revisit quarterly. &nbsp;<strong>9–12:</strong> real gaps — pick the one or two with the largest cash impact and set a 30-day fix. &nbsp;<strong>0–8:</strong> several reinforcing weaknesses — consider an accountant, broker or adviser before taking on new debt or growth commitments.</p>
+  </div>
+
+  <h2 style="margin-top:6mm;"><span class="kicker">Optional template</span>Outreach note</h2>
+  <div class="email">
+    <div class="lbl">Subject</div>
+    <div class="subj">A quick look at [Business Name]'s [specific area, e.g. pricing / cash flow]</div>
+    <p>Hi [Name],</p>
+    <p>I took a look at [Business Name]'s [public website / menu / listing] and noticed [one specific, factual observation]. I work on small-business audits and put together a short, plain-English note on [one finding] that may be worth a look: [one line].</p>
+    <p>No cost and no obligation — if it's useful, I can send the one-page summary. If not, just reply "no" and I won't follow up.</p>
+    <p>[Name] · [email] · [phone or website]</p>
+  </div>
+  <p class="small" style="margin-top:3mm;"><strong>Keep it specific, short and easy to decline.</strong> Do not attach large files to a first message. The checklist questions and red flags are drawn from the data and sources discussed in <em>The Mistakes That Sink Small Businesses</em> (Independent research brief, December 2026); see the paper for the statistical basis and limitations.</p>
+
+  <div class="callout" style="margin-top:7mm; border-left-color:#14213d; background:#f7f5ef;">
+    <p style="font-family:'DejaVu Sans',sans-serif; font-size:7pt; letter-spacing:0.14em; text-transform:uppercase; color:#a16207; font-weight:bold; margin-bottom:1.5mm;">What this checklist is not</p>
+    <p>It does not replace legal, tax, accounting or insurance advice, and it does not rate creditworthiness. It is a structured way to ask better questions and request the right documents.</p>
+  </div>
+</div>
+
+</body>
+</html>
