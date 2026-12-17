@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Small-Business Website Audit Project — 17 Businesses Audited (Nov–Dec 2026)</title>
+<title>Small-Business Website Audit Report — 17 Businesses, Nov–Dec 2026</title>
 <style>
   @page {
     size: A4;
     margin: 16mm 15mm 16mm 15mm;
     @bottom-left {
-      content: "Small-Business Website Audit Project · Enzo · enzputim@gmail.com";
+      content: "Small-Business Website Audit Report · Enzo · enzputim@gmail.com";
       font-family: "DejaVu Sans", sans-serif; font-size: 7pt; color: #6b7280;
     }
     @bottom-right {
@@ -32,7 +32,7 @@
   .cover { page: cover; width: 210mm; height: 297mm; background: #0f1b2d; color: #f4efe4; padding: 26mm 20mm 18mm 20mm; position: relative; overflow: hidden; }
   .cover .rule { width: 18mm; height: 2.2mm; background: #d9a441; margin-bottom: 8mm; }
   .cover .eyebrow { font-family: "DejaVu Sans", sans-serif; font-size: 8.2pt; letter-spacing: 0.22em; text-transform: uppercase; color: #d9a441; font-weight: bold; margin-bottom: 12mm; }
-  .cover h1 { font-size: 34pt; line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 7mm; color: #fbf8f0; font-weight: bold; }
+  .cover h1 { font-size: 30pt; line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 7mm; color: #fbf8f0; font-weight: bold; }
   .cover .subtitle { font-family: "DejaVu Serif", serif; font-size: 13pt; line-height: 1.45; color: #cfd6e2; max-width: 150mm; margin-bottom: 16mm; }
   .cover .stats { display: flex; gap: 5mm; margin-bottom: 14mm; }
   .cover .stat { flex: 1; border-top: 1.2pt solid #d9a441; padding-top: 4mm; }
@@ -46,20 +46,23 @@
   h3 { font-size: 11.5pt; color: #14213d; margin: 6mm 0 2mm; page-break-after: avoid; }
   .lede { font-size: 11pt; line-height: 1.55; color: #374151; margin-bottom: 5mm; }
   .page-break { page-break-before: always; }
-  .avoid-break { page-break-inside: avoid; }
 
-  /* EXEC SUMMARY */
-  .exec-box { background: #f6f2e8; border-left: 3pt solid #d9a441; padding: 5mm 6mm; margin: 0 0 6mm; }
-  .exec-box p:last-child { margin-bottom: 0; }
+  /* PROBLEM CARDS */
+  .problem-card { border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d; padding: 3mm 3.5mm 2.6mm; background: #ffffff; page-break-inside: avoid; margin-bottom: 3mm; }
+  .problem-card .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1mm; }
+  .problem-card .num { font-family: "DejaVu Sans", sans-serif; font-size: 15pt; font-weight: bold; color: #d9a441; line-height: 1; }
+  .problem-card h3 { margin: 0; font-size: 11pt; color: #14213d; line-height: 1.25; }
+  .problem-card .businesses { font-family: "DejaVu Sans", sans-serif; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin: 0 0 1.5mm 16mm; }
+  .problem-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
+  .problem-card .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: #a16207; margin-top: 1.5mm; }
 
-  /* MISTAKE CARDS / ISSUE CARDS */
-  .issue-card { border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d; padding: 3mm 3.5mm 2.6mm; background: #ffffff; page-break-inside: avoid; margin-bottom: 3mm; }
-  .issue-card .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1mm; }
-  .issue-card .num { font-family: "DejaVu Sans", sans-serif; font-size: 15pt; font-weight: bold; color: #d9a441; line-height: 1; }
-  .issue-card h3 { margin: 0; font-size: 11pt; color: #14213d; line-height: 1.25; }
-  .issue-card .meta { font-family: "DejaVu Sans", sans-serif; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin: 0 0 1.5mm 16mm; }
-  .issue-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
-  .issue-card .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: #a16207; margin-top: 1.5mm; }
+  /* EXAMPLES */
+  .example-card { border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d; padding: 3mm 3.5mm 2.6mm; background: #ffffff; page-break-inside: avoid; margin-bottom: 3mm; }
+  .example-card .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1mm; }
+  .example-card .num { font-family: "DejaVu Sans", sans-serif; font-size: 15pt; font-weight: bold; color: #d9a441; line-height: 1; }
+  .example-card h3 { margin: 0; font-size: 11pt; color: #14213d; line-height: 1.25; }
+  .example-card .meta { font-family: "DejaVu Sans", sans-serif; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin: 0 0 1.5mm 16mm; }
+  .example-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
 
   /* TABLES */
   table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; }
@@ -69,11 +72,8 @@
 
   /* MISC */
   .note { font-size: 8.5pt; color: #4b5563; line-height: 1.5; border-top: 0.6pt solid #d1d5db; padding-top: 3mm; margin-top: 5mm; }
-  .sources { padding-left: 5mm; margin: 3mm 0 0; }
-  .sources li { font-size: 8.3pt; line-height: 1.45; margin-bottom: 2.2mm; color: #374151; }
-  .two-col { display: flex; gap: 7mm; }
-  .two-col > div { flex: 1; }
-  .big-quote { font-size: 15pt; line-height: 1.4; color: #14213d; border-left: 3pt solid #d9a441; padding: 1mm 0 1mm 6mm; margin: 4mm 0 6mm; font-style: italic; }
+  .exec-box { background: #f6f2e8; border-left: 3pt solid #d9a441; padding: 5mm 6mm; margin: 0 0 6mm; }
+  .exec-box p:last-child { margin-bottom: 0; }
 </style>
 </head>
 <body>
@@ -81,116 +81,114 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div class="rule"></div>
-  <div class="eyebrow">Small-Business Website Audit Project · November–December 2026</div>
-  <h1>What I Found<br>Auditing 17 Small-Business Websites</h1>
-  <div class="subtitle">A project report on the most common website mistakes costing small businesses customers — with real examples from audits I conducted.</div>
+  <div class="eyebrow">Small-Business Website Audit Report · November–December 2026</div>
+  <h1>17 Small-Business<br>Website Audits</h1>
+  <div class="subtitle">Common problems found across 17 small-business websites — with real examples, fixes, and links to the full audit reports.</div>
 
   <div class="stats">
     <div class="stat">
       <div class="num">17</div>
-      <div class="lbl">unique small businesses audited or contacted</div>
+      <div class="lbl">unique small businesses audited</div>
     </div>
     <div class="stat">
-      <div class="num">11</div>
-      <div class="lbl">full website customer-journey reviews written</div>
+      <div class="num">51</div>
+      <div class="lbl">specific issues identified (3 per business)</div>
     </div>
     <div class="stat">
-      <div class="num">6</div>
-      <div class="lbl">personalised outreach emails sent</div>
+      <div class="num">17</div>
+      <div class="lbl">full audit reports in the repository</div>
     </div>
   </div>
 
   <div class="footer">
-    Prepared by Enzo &nbsp;·&nbsp; enzputim@gmail.com &nbsp;·&nbsp; Full audit reports and project files: github.com/enzputim/small-business-audit
+    Prepared by Enzo &nbsp;·&nbsp; enzputim@gmail.com &nbsp;·&nbsp; Full audit reports: github.com/enzputim/small-business-audit
   </div>
 </section>
 
 <!-- ============================ PROJECT OVERVIEW ============================ -->
 <section>
   <h2><span class="kicker">Project overview</span>What this was</h2>
-  <p class="lede">Between November and December 2026 I ran a small-business website audit outreach project. I sent personalised emails to six small businesses offering a free website review, and wrote full three-issue customer-journey reviews for eleven more. Seventeen unique businesses in total — trades, retail, food &amp; drink, personal services, education, and professional services across the UK, US, Canada, Australia/NZ, and Spain.</p>
-
-  <p>Each review followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix with copy the owner could paste straight in. Every audit was verified against the actual live site at the time of review.</p>
+  <p class="lede">Between November and December 2026 I audited the websites of 17 small businesses. Six were contacted by email with a free review offer; eleven more received full reviews directly. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.</p>
 
   <div class="exec-box">
     <p><strong>The short version.</strong> Most small-business websites lose customers not because of big design flaws, but because of small, fixable friction points: contradictory information, missing phone numbers, expired copyright years, broken email links, and buried policies. These are cheap to fix and expensive to ignore.</p>
   </div>
 
-  <h3>Businesses in the project</h3>
+  <h3>Businesses audited</h3>
   <table>
     <thead>
-      <tr><th>Business</th><th>Website</th><th>Sector</th><th>Location</th><th>Audit type</th></tr>
+      <tr><th>Business</th><th>Website</th><th>Sector</th><th>Location</th></tr>
     </thead>
     <tbody>
-      <tr><td>Just In Cakes Co.</td><td>justincakesco.com</td><td>Bakery / cakes</td><td>UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Les Fleurs (Bristol)</td><td>lesfleursbristol.co.uk</td><td>Florist</td><td>Bristol, UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Biscuit Clothing</td><td>biscuitclothing.co.uk</td><td>Clothing boutique</td><td>Edinburgh &amp; Glasgow, UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Black Fox Bindery</td><td>blackfoxbindery.com</td><td>Bookbinding studio</td><td>North London, UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Andrew Walker Ceramics</td><td>andrewwalkerceramics.co.uk</td><td>Pottery classes</td><td>Sheffield, UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Billy's Bikes</td><td>billysbikes.co.uk</td><td>Bike shop / servicing</td><td>Bristol, UK</td><td>Outreach email + full review</td></tr>
-      <tr><td>Bob's Canvas Shop</td><td>rob-sorg-dn8c.squarespace.com</td><td>Canvas &amp; marine upholstery</td><td>Santa Barbara &amp; Goleta, CA</td><td>Full review</td></tr>
-      <tr><td>Insight Music School</td><td>insightmusicschool.com</td><td>Music lessons</td><td>jon@insightmusicschool.com</td><td>Full review</td></tr>
-      <tr><td>Jacksonville Pottery Studio</td><td>jaxpottery.com</td><td>Pottery classes</td><td>Jacksonville, FL</td><td>Full review</td></tr>
-      <tr><td>Mom's Pet Grooming</td><td>momspetgroomingva.com</td><td>Pet grooming</td><td>Fairfax Station, VA</td><td>Full review</td></tr>
-      <tr><td>Nibbles Ice Cream</td><td>nibblesicecream.com</td><td>Ice cream shop</td><td>Higgins Lake, MI</td><td>Full review</td></tr>
-      <tr><td>Safe Roads Driver Training</td><td>saferoadstraining.com</td><td>Driving school</td><td>Ottawa Valley, ON</td><td>Full review</td></tr>
-      <tr><td>St. Joseph Brazilian Jiu Jitsu &amp; MMA</td><td>sjbjjmma.com</td><td>Martial arts</td><td>St. Joseph</td><td>Full review</td></tr>
-      <tr><td>Sunshine Locals</td><td>sunshinelocals.wixsite.com/3020</td><td>Local business directory</td><td>3020 area</td><td>Full review</td></tr>
-      <tr><td>The Clean Finatics Ltd.</td><td>thecleanfinatics.com</td><td>Commercial cleaning</td><td>Whangarei, NZ</td><td>Full review</td></tr>
-      <tr><td>The Secret Kingdoms</td><td>thesecretkingdoms.net</td><td>English-language bookshop</td><td>Madrid, Spain</td><td>Full review</td></tr>
+      <tr><td>Just In Cakes Co.</td><td>justincakesco.com</td><td>Bakery / cakes</td><td>UK</td></tr>
+      <tr><td>Les Fleurs (Bristol)</td><td>lesfleursbristol.co.uk</td><td>Florist</td><td>Bristol, UK</td></tr>
+      <tr><td>Biscuit Clothing</td><td>biscuitclothing.co.uk</td><td>Clothing boutique</td><td>Edinburgh &amp; Glasgow, UK</td></tr>
+      <tr><td>Black Fox Bindery</td><td>blackfoxbindery.com</td><td>Bookbinding studio</td><td>North London, UK</td></tr>
+      <tr><td>Andrew Walker Ceramics</td><td>andrewwalkerceramics.co.uk</td><td>Pottery classes</td><td>Sheffield, UK</td></tr>
+      <tr><td>Billy's Bikes</td><td>billysbikes.co.uk</td><td>Bike shop / servicing</td><td>Bristol, UK</td></tr>
+      <tr><td>Bob's Canvas Shop</td><td>rob-sorg-dn8c.squarespace.com</td><td>Canvas &amp; marine upholstery</td><td>Santa Barbara &amp; Goleta, CA</td></tr>
+      <tr><td>Insight Music School</td><td>insightmusicschool.com</td><td>Music lessons</td><td>US</td></tr>
+      <tr><td>Jacksonville Pottery Studio</td><td>jaxpottery.com</td><td>Pottery classes</td><td>Jacksonville, FL</td></tr>
+      <tr><td>Mom's Pet Grooming</td><td>momspetgroomingva.com</td><td>Pet grooming</td><td>Fairfax Station, VA</td></tr>
+      <tr><td>Nibbles Ice Cream</td><td>nibblesicecream.com</td><td>Ice cream shop</td><td>Higgins Lake, MI</td></tr>
+      <tr><td>Safe Roads Driver Training</td><td>saferoadstraining.com</td><td>Driving school</td><td>Ottawa Valley, ON</td></tr>
+      <tr><td>St. Joseph Brazilian Jiu Jitsu &amp; MMA</td><td>sjbjjmma.com</td><td>Martial arts</td><td>St. Joseph</td></tr>
+      <tr><td>Sunshine Locals</td><td>sunshinelocals.wixsite.com/3020</td><td>Local business directory</td><td>3020 area</td></tr>
+      <tr><td>The Clean Finatics Ltd.</td><td>thecleanfinatics.com</td><td>Commercial cleaning</td><td>Whangarei, NZ</td></tr>
+      <tr><td>The Secret Kingdoms</td><td>thesecretkingdoms.net</td><td>English-language bookshop</td><td>Madrid, Spain</td></tr>
     </tbody>
   </table>
 </section>
 
 <!-- ============================ COMMON PROBLEMS ============================ -->
 <section class="page-break">
-  <h2><span class="kicker">Findings</span>The most common problems I kept seeing</h2>
-  <p>Across all 17 businesses, the same categories of issue appeared repeatedly. None required a rebuild — just an hour or two of editing.</p>
+  <h2><span class="kicker">Findings</span>The most common problems found</h2>
+  <p>Across all 17 audits, five categories of issue appeared repeatedly. Every one was verified against the live website at the time of review.</p>
 
-  <div class="issue-card avoid-break">
+  <div class="problem-card">
     <div class="head"><div class="num">1.</div><h3>Contradictory information across pages</h3></div>
-    <div class="meta">Just In Cakes Co. · Les Fleurs · Black Fox Bindery</div>
-    <p>Just In Cakes listed Christmas pre-order collection on Fridays and Saturdays on one page, but offered a Monday evening pickup on another. Les Fleurs ran a Mother's Day page under a Valentine's Day URL with "VALENTINE'S DAY" still in the header. Black Fox Bindery had a live template contact page referencing Raleigh, NC and food recipes alongside its real North London page.</p>
+    <div class="businesses">Just In Cakes Co. · Les Fleurs · Black Fox Bindery</div>
+    <p><strong>Examples found:</strong> Just In Cakes listed Christmas pre-order collection on Fridays and Saturdays on one page, but offered a Monday evening pickup on another. Les Fleurs ran a Mother's Day page under a Valentine's Day URL with "VALENTINE'S DAY" still in the header. Black Fox Bindery had a live template contact page referencing Raleigh, NC and food recipes alongside its real North London page.</p>
     <div class="lbl">Impact</div>
     <p>Customers lose trust when basic facts don't match. For time-sensitive orders (cakes, flowers), contradictory dates mean missed or abandoned orders.</p>
     <div class="lbl">Fix</div>
     <p>Audit every page for dates, hours, and contact details. Make them match. Redirect or delete outdated pages.</p>
   </div>
 
-  <div class="issue-card avoid-break">
+  <div class="problem-card">
     <div class="head"><div class="num">2.</div><h3>Missing or broken contact information</h3></div>
-    <div class="meta">St. Joseph BJJ &amp; MMA · Billy's Bikes · Insight Music School · The Clean Finatics</td></div>
-    <p>St. Joseph BJJ linked its email as https://stjoebjj@gmail.com — clicking it opened a browser error instead of an email draft. Billy's Bikes had a misspelled email (bilysbikes...) on its About page. The Clean Finatics showed two different email addresses in its header and footer. Insight Music School's Contact page showed only an email, with no city or lesson format.</p>
+    <div class="businesses">St. Joseph BJJ &amp; MMA · Billy's Bikes · Insight Music School · The Clean Finatics</div>
+    <p><strong>Examples found:</strong> St. Joseph BJJ linked its email as https://stjoebjj@gmail.com — clicking it opened a browser error instead of an email draft. Billy's Bikes had a misspelled email (bilysbikes...) on its About page. The Clean Finatics showed two different email addresses in its header and footer. Insight Music School's Contact page showed only an email, with no city or lesson format.</p>
     <div class="lbl">Impact</div>
     <p>Every broken link or typo is a silent lost lead. You never know how many emails bounced.</p>
     <div class="lbl">Fix</div>
     <p>Test every email and phone link on your site. Use one consistent email everywhere. Add a mailto: link and a tel: link.</p>
   </div>
 
-  <div class="issue-card avoid-break">
+  <div class="problem-card">
     <div class="head"><div class="num">3.</div><h3>No clear next step on pricing or service pages</h3></div>
-    <div class="meta">Mom's Pet Grooming · Safe Roads Driver Training · Billy's Bikes · Nibbles Ice Cream</td></div>
-    <p>Mom's Pet Grooming showed weight-based grooming rates but no button to book at that price. Safe Roads Driver Training listed private lesson rates on its Registration page but not on its Private Lessons page. Billy's Bikes advertised a 3-month service and Bike Fitting but priced neither. Nibbles Ice Cream highlighted its vegan menu as plain text instead of a button.</p>
+    <div class="businesses">Mom's Pet Grooming · Safe Roads Driver Training · Billy's Bikes · Nibbles Ice Cream</div>
+    <p><strong>Examples found:</strong> Mom's Pet Grooming showed weight-based grooming rates but no button to book at that price. Safe Roads Driver Training listed private lesson rates on its Registration page but not on its Private Lessons page. Billy's Bikes advertised a 3-month service and Bike Fitting but priced neither. Nibbles Ice Cream highlighted its vegan menu as plain text instead of a button.</p>
     <div class="lbl">Impact</div>
     <p>A visitor ready to pay has to hunt for how. Friction at the decision point loses the sale.</p>
     <div class="lbl">Fix</div>
     <p>Put a booking button or phone number directly under every price. List prices on every page that mentions the service. Turn calls to action into buttons.</p>
   </div>
 
-  <div class="issue-card avoid-break">
+  <div class="problem-card">
     <div class="head"><div class="num">4.</div><h3>Outdated trust signals</h3></div>
-    <div class="meta">Sunshine Locals · The Clean Finatics · Mom's Pet Grooming · Nibbles Ice Cream</td></div>
-    <p>Sunshine Locals still showed "©2019" in its footer, making local businesses wonder if the directory was active. The Clean Finatics showed "©2021". Mom's Pet Grooming had a misspelled menu item ("Gallary") and default template tab titles ("My Site 2"). Nibbles Ice Cream had leftover template slugs (/projects-3) and tab titles ("TEAM WADE | Mysite").</p>
+    <div class="businesses">Sunshine Locals · The Clean Finatics · Mom's Pet Grooming · Nibbles Ice Cream</div>
+    <p><strong>Examples found:</strong> Sunshine Locals still showed "©2019" in its footer, making local businesses wonder if the directory was active. The Clean Finatics showed "©2021". Mom's Pet Grooming had a misspelled menu item ("Gallary") and default template tab titles ("My Site 2"). Nibbles Ice Cream had leftover template slugs (/projects-3) and tab titles ("TEAM WADE | Mysite").</p>
     <div class="lbl">Impact</div>
     <p>An outdated footer date or default template title tells visitors "this business isn't actively maintained." For high-trust services (grooming, cleaning, driving school), that's costly.</p>
     <div class="lbl">Fix</div>
     <p>Update footer years. Remove template placeholder text. Rename slugs and tab titles to match your business name.</p>
   </div>
 
-  <div class="issue-card avoid-break">
+  <div class="problem-card">
     <div class="head"><div class="num">5.</div><h3>Buried or unclear policies</h3></div>
-    <div class="meta">Biscuit Clothing · Just In Cakes Co. · Jacksonville Pottery Studio</td></div>
-    <p>Biscuit Clothing's Evri courier warning was buried inside a dense paragraph on its Returns page, and its faulty-goods section still cited repealed 2000 regulations. Just In Cakes had conflicting Christmas collection hours between its contact page and its /christmas page. Jacksonville Pottery told beginners to use the contact button instead of linking to its live /book-now page.</p>
+    <div class="businesses">Biscuit Clothing · Just In Cakes Co. · Jacksonville Pottery Studio</div>
+    <p><strong>Examples found:</strong> Biscuit Clothing's Evri courier warning was buried inside a dense paragraph on its Returns page, and its faulty-goods section still cited repealed 2000 regulations. Just In Cakes had conflicting Christmas collection hours between its contact page and its /christmas page. Jacksonville Pottery told beginners to use the contact button instead of linking to its live /book-now page.</p>
     <div class="lbl">Impact</div>
     <p>Hidden policies generate phone calls, disputes, and abandoned bookings. Contradictory holiday information loses seasonal revenue.</p>
     <div class="lbl">Fix</div>
@@ -198,74 +196,67 @@
   </div>
 </section>
 
-<!-- ============================ EXAMPLE AUDITS ============================ -->
+<!-- ============================ EXAMPLES ============================ -->
 <section class="page-break">
   <h2><span class="kicker">Examples</span>Three audits in detail</h2>
-  <p>Here are three representative reviews showing the structure I used: issue, evidence, why it matters, and fix.</p>
+  <p>Here are three representative reviews showing the structure used: issue, evidence, why it matters, and fix.</p>
 
-  <h3>Example 1 · Just In Cakes Co. (justincakesco.com)</h3>
-  <div class="issue-card avoid-break">
-    <div class="head"><div class="num">Issue 1.</div><h3>Contradictory Christmas pre-order collection dates</h3></div>
-    <div class="meta">URL: justincakesco.com/christmas</div>
-    <p><strong>What's the issue:</strong> The page intro states Christmas pre-order collections run on Fridays and Saturdays in December, whereas the Elf on the Shelf box is listed for collection on Monday, Nov 30th (4pm–6pm).</p>
-    <p><strong>Why it matters:</strong> Conflicting collection dates create uncertainty for customers placing time-sensitive holiday orders. Shoppers may abandon their cart or call to clarify during your busiest season.</p>
-    <p><strong>Fix:</strong> Add a short callout note at the top of /christmas explicitly flagging the separate Monday, Nov 30th evening pickup window.</p>
+  <div class="example-card">
+    <div class="head"><div class="num">1.</div><h3>Just In Cakes Co. — Contradictory Christmas collection dates</h3></div>
+    <div class="meta">justincakesco.com/christmas</div>
+    <p><strong>Issue:</strong> The page intro states Christmas pre-order collections run on Fridays and Saturdays in December, whereas the Elf on the Shelf box is listed for collection on Monday, Nov 30th (4pm–6pm).</p>
+    <p><strong>Why it matters:</strong> Conflicting collection dates create uncertainty for customers placing time-sensitive holiday orders.</p>
+    <p><strong>Fix:</strong> Add a callout note at the top of /christmas flagging the separate Monday evening pickup window.</p>
   </div>
 
-  <h3>Example 2 · St. Joseph Brazilian Jiu Jitsu &amp; MMA (sjbjjmma.com)</h3>
-  <div class="issue-card avoid-break">
-    <div class="head"><div class="num">Issue 1.</div><h3>Broken email link on the Contact Us page</h3></div>
-    <div class="meta">URL: sjbjjmma.com/contact-us</div>
-    <p><strong>What's the issue:</strong> The email address is displayed and linked as https://stjoebjj@gmail.com instead of a standard email link. Clicking it loads an invalid web address and shows a browser error instead of opening an email draft.</p>
-    <p><strong>Why it matters:</strong> Anyone clicking your email is actively trying to ask about classes or trial visits. A broken link is an immediate dead end.</p>
-    <p><strong>Fix:</strong> Update the link to mailto:stjoebjj@gmail.com so the visible text and destination match.</p>
+  <div class="example-card">
+    <div class="head"><div class="num">2.</div><h3>St. Joseph BJJ &amp; MMA — Broken email link</h3></div>
+    <div class="meta">sjbjjmma.com/contact-us</div>
+    <p><strong>Issue:</strong> The email address is linked as https://stjoebjj@gmail.com instead of mailto:stjoebjj@gmail.com. Clicking it loads a browser error instead of opening an email draft.</p>
+    <p><strong>Why it matters:</strong> Anyone clicking your email is actively trying to ask about classes. A broken link is an immediate dead end.</p>
+    <p><strong>Fix:</strong> Update the link to mailto:stjoebjj@gmail.com.</p>
   </div>
 
-  <h3>Example 3 · Mom's Pet Grooming (momspetgroomingva.com)</h3>
-  <div class="issue-card avoid-break">
-    <div class="head"><div class="num">Issue 2.</div><h3>No booking action beneath the services pricing table</h3></div>
-    <div class="meta">URL: momspetgroomingva.com/services</div>
-    <p><strong>What's the issue:</strong> The Services page presents weight-based rates (Small 0–20 lbs $80, Medium Small 21–30 lbs $90, etc.) but ends with no button or prompt to request the service. Visitors must scroll back up, open Contact separately, and type out their dog's details from scratch.</p>
-    <p><strong>Why it matters:</strong> Finding the exact price is the moment a visitor is most ready to book. Ending the page without a next step adds unnecessary effort, especially on phones.</p>
-    <p><strong>Fix:</strong> Place a clear booking call-to-action directly beneath the pricing table linking to the Contact page, alongside the phone number (703-539-8311).</p>
+  <div class="example-card">
+    <div class="head"><div class="num">3.</div><h3>Mom's Pet Grooming — No booking action on pricing page</h3></div>
+    <div class="meta">momspetgroomingva.com/services</div>
+    <p><strong>Issue:</strong> The Services page presents weight-based rates but ends with no button or prompt to book. Visitors must scroll back up and open Contact separately.</p>
+    <p><strong>Why it matters:</strong> Finding the exact price is when a visitor is most ready to book. Ending the page without a next step loses the sale.</p>
+    <p><strong>Fix:</strong> Place a booking call-to-action directly beneath the pricing table linking to Contact, alongside the phone number.</p>
   </div>
 </section>
 
-<!-- ============================ METHOD ============================ -->
+<!-- ============================ METHOD & REPO ============================ -->
 <section>
-  <h2><span class="kicker">Method</span>How the audits were done</h2>
+  <h2><span class="kicker">Method &amp; repository</span>How the audits were done</h2>
   <p>Each review was conducted by navigating the business's live website as a prospective customer would, then documenting three specific issues. For every issue I recorded:</p>
   <ul>
     <li><strong>Exact page URL</strong> — where the problem occurs</li>
-    <li><strong>Confirmed observation</strong> — what I actually saw on the live site</li>
+    <li><strong>Confirmed observation</strong> — what was actually seen on the live site</li>
     <li><strong>Why it matters</strong> — the business impact</li>
     <li><strong>Practical fix</strong> — an editor-level change, not a rebuild</li>
   </ul>
-  <p>All 17 audit reports are stored in the <code>originals/audits/</code> folder of the project repository as standardized PDFs. The six businesses contacted by email are documented in <code>originals/notes/</code>.</p>
 
-  <h3>Sources referenced</h3>
-  <p>The accompanying research brief (<em>The Mistakes That Sink Small Businesses</em>, in <code>paper/</code>) grounds these observations in public data from the U.S. Bureau of Labor Statistics, the Federal Reserve Small Business Credit Survey, CB Insights, and the SBA Office of Advocacy.</p>
-</section>
+  <h3>All audit reports are in the GitHub repository</h3>
+  <p>Seventeen standardized audit PDFs are stored in <code>originals/audits/</code>. Each PDF matches the structure above — one page per business, three issues with evidence and fixes.</p>
 
-<!-- ============================ FILES ============================ -->
-<section class="page-break">
-  <h2><span class="kicker">Repository contents</span>What's in the GitHub repo</h2>
   <table>
     <thead>
       <tr><th>Folder</th><th>Contents</th></tr>
     </thead>
     <tbody>
       <tr><td><code>originals/audits/</code></td><td>17 standardized website review PDFs (3 issues each, with fixes)</td></tr>
-      <tr><td><code>originals/notes/</code></td><td>Outreach handoff documenting 6 contacted businesses with emails and anchor issues</td></tr>
-      <tr><td><code>paper/</code></td><td><em>The Mistakes That Sink Small Businesses</em> — 10-page research brief with BLS, Federal Reserve, CB Insights, and SBA data</td></tr>
-      <tr><td><code>audit-kit/</code></td><td>24-question small-business audit checklist with scoring sheet</td></tr>
-      <tr><td><code>cv/</code></td><td>CV, LinkedIn, and interview text for the project</td></tr>
+      <tr><td><code>originals/notes/</code></td><td>Outreach handoff documenting the 6 businesses contacted by email</td></tr>
+      <tr><td><code>originals/AUDIT_INDEX.md</td><td>Full catalogue of every audit + CV headline numbers</td></tr>
     </tbody>
   </table>
 
   <div class="note">
-    <strong>Note:</strong> This report summarizes a real audit project conducted November–December 2026. All figures and examples are drawn from the live websites reviewed at that time and from the cited public data sources. Prepared by Enzo (enzputim@gmail.com).
+    <strong>Note:</strong> This report summarizes a real audit project conducted November–December 2026. All examples are drawn from the live websites reviewed at that time. All 17 audit reports are available in the linked repository for verification.
   </div>
+
+  <p style="margin-top:6mm;"><strong>Repository:</strong> <a href="https://github.com/enzputim/small-business-audit">github.com/enzputim/small-business-audit</a></p>
+  <p><strong>Prepared by:</strong> Enzo · enzputim@gmail.com</p>
 </section>
 
 </body>
