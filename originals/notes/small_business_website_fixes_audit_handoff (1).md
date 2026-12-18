@@ -10,7 +10,7 @@ A complete reference of the 6 contacted small businesses, including their public
 
 ### Issue 1: Contradictory Christmas Pre-Order Collection Dates *(Sent in initial email)*
 * **Exact Page URL:** https://justincakesco.com/christmas
-* **Confirmed Observation:** The page intro states that Christmas pre-order collections run on Fridays and Saturdays in December (*"Collect any Friday or Saturday in December"*), whereas the *Elf on the Shelf “I'm Back” Box* is listed for collection on **Monday, Nov 30th (4pm–6pm)**.
+* **Confirmed Observation:** The page intro states that Christmas pre-order collections run on Fridays and Saturdays in December (*"Collect any Friday or Saturday in December"*), whereas the *Elf on the Shelf "I'm Back" Box* is listed for collection on **Monday, Nov 30th (4pm–6pm)**.
 * **Practical Editor Fix:** Add a short callout note at the top of `/christmas` explicitly flagging the separate Monday, Nov 30th evening pickup window for the Elf on the Shelf box.
 
 ### Issue 2: Conflicting Sourdough Pre-Order Cutoff Day

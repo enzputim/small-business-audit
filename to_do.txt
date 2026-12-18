@@ -1,0 +1,8 @@
+No need to say 17 different bussiness and 17 audits, I mean they are the same, so it looks wierd.
+Make all the new pdf u made for the ones that were just in the handoff look exactly like the other ones, like in that format with those fonts and those everything, they all should look like they were done the same way.
+You have to write a read me since I remove the old one because it was wierd.
+No need to put dates, like noveember and december of 2026. 
+Download skills to make pdfs look less ai and make sure the report does not look ai. 
+The audit index.md is a little outdated. 
+Also do not talk about cv this cv that, its for my cv but it looks bad if it looks like I did it just for that, which is not the case.
+Goal is showing what we did and being impressive.
