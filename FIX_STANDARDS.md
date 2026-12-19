@@ -1,12 +1,12 @@
 # Fix Standards — What Makes a Recommendation Worth Including
 
-This defines the bar for every fix that goes into an audit. Working reference only.
+Personal working reference. The bar for every fix that goes into an audit.
 
 ---
 
 ## What Qualifies
 
-A recommendation must solve a **real, evidenced customer difficulty** or **meaningful missed opportunity**. It must be specific to this business and proportionate to its size.
+A recommendation must solve a **real, evidenced customer difficulty** or **meaningful missed opportunity**. Specific to this business. Proportionate to its size.
 
 ---
 
@@ -33,7 +33,7 @@ A recommendation must solve a **real, evidenced customer difficulty** or **meani
 | Large redesign presented as a simple edit | Disproportionate to business scale |
 | Multiple unrelated tasks bundled as one fix | Owner can't act on it cleanly |
 
-If any warning sign appears, either rewrite to be specific and evidenced, or drop it.
+If any warning sign appears: either rewrite to be specific and evidenced, or drop it.
 
 ---
 

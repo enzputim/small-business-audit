@@ -1,6 +1,6 @@
 # Business Finder — How We Select Businesses to Audit
 
-This documents the prospecting process. Working reference only.
+Personal working reference. The prospecting process.
 
 ---
 
@@ -33,7 +33,7 @@ Look for evidence of:
 - Direct business email or contact form (not a corporate HQ address)
 - Independent branding and local/specialist positioning
 
-**Do not infer** exact staff counts, ownership, or decision-making authority without evidence. A public general inbox is not proof the owner reads it.
+**Don't infer** exact staff counts, ownership, or decision-making authority without evidence. A public general inbox isn't proof the owner reads it.
 
 ---
 
@@ -79,7 +79,7 @@ Prefer changes achievable through the site's normal editor:
 - Reordering existing content
 - Improving product/service page explanations
 
-Do not assume the platform until verified. Do not recommend custom code, major redesigns, or paid integrations as easy fixes.
+Don't assume the platform until verified. Don't recommend custom code, major redesigns, or paid integrations as easy fixes.
 
 ---
 
@@ -87,8 +87,8 @@ Do not assume the platform until verified. Do not recommend custom code, major r
 
 - Publicly listed business email or contact form
 - Source and verification status recorded
-- Do not guess email addresses
-- Do not collect private personal contact details
+- Don't guess email addresses
+- Don't collect private personal contact details
 
 If no legitimate public channel: reject.
 
@@ -131,7 +131,7 @@ Score each dimension 1–5:
 - Contactability
 - Evidence confidence
 
-A high average must not conceal a critical weakness. Do not lower standards to fill a quota.
+A high average must not conceal a critical weakness. Don't lower standards to fill a quota.
 
 ---
 

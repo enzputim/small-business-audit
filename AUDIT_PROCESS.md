@@ -1,49 +1,47 @@
 # Audit Process — How We Build Each Website Review
 
-This documents the end-to-end process for producing one audit PDF. It's a working reference, not a prompt.
+Personal working reference. Not a prompt.
 
 ---
 
 ## 1. Understand the Business
 
-- Read the live website as a first-time visitor would.
-- Identify what the business sells, who it serves, and the primary action a visitor wants to take (buy, book, visit, enquire).
-- Use only the website itself as the source. Don't invent audience profiles.
+Read the live site as a first-time visitor. What do they sell? Who's it for? What's the main thing someone wants to do — buy, book, visit, enquire? Use only the website itself. Don't invent personas.
 
 ## 2. Map the Customer Journey
 
 Walk the main flow from entry to decision point:
 
-- **Ecommerce / retail**: product discovery → product understanding → delivery/returns info → cart → checkout (only what's safely accessible)
-- **Services**: service understanding → suitability → process → location/coverage → pricing (if published) → enquiry/booking route
-- **Hospitality / experiences**: offer → dates/availability → practical details → location → requirements → booking route
+- **Ecommerce/retail**: product discovery → understanding → delivery/returns → cart → checkout (only what's safely accessible)
+- **Services**: understanding → suitability → process → location/coverage → pricing (if published) → enquiry/booking
+- **Hospitality/experiences**: offer → dates/availability → practical details → location → requirements → booking
 - **Physical location**: what's offered → where → when open (if verifiable) → how to visit/contact
 
-Follow internal links. Note pages that fail to load or return errors.
+Follow internal links. Note broken pages.
 
 ## 3. Inspect & Record Evidence
 
 For every candidate issue, capture:
 
 - Exact URL
-- Page section / element
-- Direct observation (what is visible)
+- Page section/element
+- Direct observation (what's visible)
 - Customer question or task affected
-- Whether the information exists elsewhere on the site
+- Whether the info exists elsewhere on the site
 - Whether the feature was actually tested
 - Confidence level and limitations
 
-Label each observation: `confirmed`, `interpretation`, or `unverified`. Only `confirmed` observations anchor recommendations.
+Label each: `confirmed`, `interpretation`, or `unverified`. Only `confirmed` anchors recommendations.
 
 ## 4. Search for Existing Solutions
 
-Before calling something missing, search:
+Before calling something missing, check:
 
 - Site navigation, footer, FAQ, policy pages
 - Product/service detail pages
-- Linked booking or purchasing systems
+- Linked booking/purchasing systems
 
-If the info exists but is hard to find, frame it as a **discoverability** issue, not an absence.
+If the info exists but is hard to find, it's a **discoverability** issue, not an absence.
 
 ## 5. Select the Three Strongest Issues
 
@@ -63,7 +61,7 @@ Every issue in the PDF follows this exact structure:
 ### [Specific Title — outcome-focused, not problem-focused]
 
 **What's the issue?**  
-Verbatim observation with exact page URL. What a customer sees and where they get stuck.
+Verbatim observation with exact page URL. What the customer sees and where they get stuck.
 
 **Why it matters**  
 The customer question, uncertainty, or extra effort this creates. Cautious language — no promised revenue lifts.
