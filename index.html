@@ -67,13 +67,16 @@
   .problem-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
   .problem-card .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: #a16207; margin-top: 1.5mm; }
 
-  /* EXAMPLES */
-  .example-card { border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d; padding: 3mm 3.5mm 2.6mm; background: #ffffff; page-break-inside: avoid; margin-bottom: 3mm; }
-  .example-card .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1mm; }
-  .example-card .num { font-family: "DejaVu Sans", sans-serif; font-size: 15pt; font-weight: bold; color: #d9a441; line-height: 1; }
-  .example-card h3 { margin: 0; font-size: 11pt; color: #14213d; line-height: 1.25; }
-  .example-card .meta { font-family: "DejaVu Sans", sans-serif; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin: 0 0 1.5mm 16mm; }
-  .example-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
+  /* STAGE CARDS */
+  .stage-card { border: 0.6pt solid #ddd6c6; border-top: 1.8pt solid #14213d; padding: 3mm 3.5mm 2.6mm; background: #ffffff; page-break-inside: avoid; margin-bottom: 3mm; }
+  .stage-card .head { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 1mm; }
+  .stage-card .num { font-family: "DejaVu Sans", sans-serif; font-size: 15pt; font-weight: bold; color: #d9a441; line-height: 1; }
+  .stage-card h3 { margin: 0; font-size: 11pt; color: #14213d; line-height: 1.25; }
+  .stage-card .businesses { font-family: "DejaVu Sans", sans-serif; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: #a16207; margin: 0 0 1.5mm 16mm; }
+  .stage-card p { margin: 0 0 0.8mm; font-size: 9.2pt; line-height: 1.4; }
+  .stage-card .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 6.6pt; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: #a16207; margin-top: 1.5mm; }
+  .stage-card ul { margin: 1mm 0 0 4mm; padding-left: 4mm; }
+  .stage-card li { margin: 0.5mm 0; font-size: 9.2pt; line-height: 1.4; }
 
   /* TABLES */
   table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; }
@@ -85,6 +88,8 @@
   .note { font-size: 8.5pt; color: #4b5563; line-height: 1.5; border-top: 0.6pt solid #d1d5db; padding-top: 3mm; margin-top: 5mm; }
   .exec-box { background: #f6f2e8; border-left: 3pt solid #d9a441; padding: 5mm 6mm; margin: 0 0 6mm; }
   .exec-box p:last-child { margin-bottom: 0; }
+  .pdf-structure { font-family: "DejaVu Sans", sans-serif; font-size: 8.6pt; line-height: 1.5; margin: 2mm 0; }
+  .pdf-structure li { margin: 1mm 0; }
 
   /* SCREEN: show the report as centred A4 pages, the same way it prints */
   @media screen {
@@ -120,7 +125,7 @@
       min-height: 0;
       padding: 16mm 10mm 12mm 10mm;
     }
-    .cover .footer { position: static; margin-top: 12mm; }
+    body > section.cover .footer { position: static; margin-top: 12mm; }
     .cover .stats { flex-direction: column; gap: 4mm; }
     th, td { padding: 1.5mm 1.2mm; }
   }
@@ -192,6 +197,79 @@
   </table>
 </section>
 
+<!-- ============================ THE THREE STAGES ============================ -->
+<section class="page-break">
+  <h2><span class="kicker">Process</span>How the audits were done</h2>
+  <p>Every audit moved through three stages. Each stage has a defined standard so the work stays consistent, verifiable, and useful to the owner.</p>
+
+  <!-- STAGE 1 -->
+  <div class="stage-card">
+    <div class="head"><div class="num">1.</div><h3>Finding the right businesses</h3></div>
+    <div class="businesses">Prospect selection · Owner accessibility · Contact verification</div>
+    <p>We don't use lead lists or scrapers. Candidates come from local directories, industry associations, map searches, and referrals — any country, any platform. The filter is simple: the business must be plausibly small and independently operated, with a public contact channel the owner actually monitors.</p>
+    <div class="lbl">What we verify</div>
+    <ul>
+      <li>One or few locations; owner/founder named on the site or a credible public profile</li>
+      <li>Direct business email or contact form (not a corporate HQ address)</li>
+      <li>Independent branding and local/specialist positioning</li>
+    </ul>
+    <div class="lbl">Real examples from this set</div>
+    <p><strong>Just In Cakes Co.</strong> (UK bakery) — owner named on the About page, single location, direct email listed. <strong>Black Fox Bindery</strong> (North London bookbinding) — founder named, studio address on contact page, Gmail address used for commissions. <strong>Billy's Bikes</strong> (Bristol bike shop) — owner named, shop address and phone on footer, contact form plus direct email.</p>
+    <div class="lbl">Rejection standard</div>
+    <p>If the site is already effective, if no meaningful issue is observable, if the business is a chain/franchise, or if the only contact is a guessed email — we stop. No quota-filling.</p>
+  </div>
+
+  <!-- STAGE 2 -->
+  <div class="stage-card">
+    <div class="head"><div class="num">2.</div><h3>Inspecting the website and mapping the customer journey</h3></div>
+    <div class="businesses">Evidence collection · Existing-solution search · Issue selection</div>
+    <p>We browse the live site as a prospective customer would: homepage → navigation → relevant detail pages → the main decision point (buy, book, visit, enquire). Every candidate issue is recorded with exact URL, direct observation, customer task affected, and whether the information already exists elsewhere on the site.</p>
+    <div class="lbl">What we check</div>
+    <ul>
+      <li>Can a visitor understand the offer, pricing, availability, and next step?</li>
+      <li>Are there contradictory details across pages (dates, hours, contact info)?</li>
+      <li>Is contact info accurate and clickable (mailto:, tel:)?</li>
+      <li>Are policies (returns, delivery, cancellation) discoverable?</li>
+      <li>Does the journey contain unnecessary steps or dead ends?</li>
+    </ul>
+    <div class="lbl">Real examples from this set</div>
+    <p><strong>Les Fleurs (Bristol)</strong> — Mother's Day collection lived under a Valentine's Day URL (/valentine-s-day) with "VALENTINE'S DAY" still in the header; same-day delivery cut-off (12:30 pm) only appeared on product pages, not the homepage or shop page. <strong>Biscuit Clothing</strong> — Evri courier warning buried inside a dense paragraph on /returns; faulty-goods section still cited the repealed Distance Selling Regulations 2000; Glasgow Click &amp; Collect and return rules absent from /delivery and /returns. <strong>The Secret Kingdoms</strong> (Madrid bookshop) — live template contact page at /contact-1 referencing Raleigh, NC and food recipes alongside the real North London contact page.</p>
+    <div class="lbl">Selection rule</div>
+    <p>We keep only three distinct issues per business. Each must have a meaningful customer impact and a fix achievable through the site's existing editor — no custom code, no major redesigns. If the evidence is `interpretation` or `unverified`, it doesn't anchor the recommendation.</p>
+  </div>
+
+  <!-- STAGE 3 -->
+  <div class="stage-card">
+    <div class="head"><div class="num">3.</div><h3>Writing the fix — structured, evidenced, actionable</h3></div>
+    <div class="businesses">Recommendation structure · Implementation guidance · Quality control</div>
+    <p>Every issue in the PDF follows the same four-part structure so the owner can read, understand, and act without guessing.</p>
+    <div class="lbl">The fixed structure (per issue)</div>
+    <ul class="pdf-structure">
+      <li><strong>What's the issue?</strong> — verbatim observation with exact page URL; what the customer sees and where they get stuck</li>
+      <li><strong>Why it matters</strong> — the customer question, uncertainty, or extra effort this creates; cautious language, no promised revenue lifts</li>
+      <li><strong>What I recommend</strong> — the finished customer-facing result: where it lives, what content/links/actions it includes</li>
+      <li><strong>Alternative</strong> — a second valid approach, only if genuinely different and useful</li>
+    </ul>
+    <div class="lbl">Real examples from this set</div>
+    <p><strong>Billy's Bikes</strong> — servicing page prompted "give me a call and book in" but no clickable phone number; fix: insert a <code>tel:</code> link next to the prompt. About page had a misspelled email (<code>bilysbikesbristol@gmail.com</code>); fix: correct to <code>billysbikesbristol@gmail.com</code> and make it a <code>mailto:</code> link. Pricing page listed Quick Check (£40), 6 Month (£85), 12 Month (£145) but omitted the advertised 3-month service and Bike Fitting; fix: add both with prices or "from £X / call for quote".</p>
+    <p><strong>Andrew Walker Ceramics</strong> — FAQ "How much do classes cost?" mentioned "our booking page" but gave no price range (£45–£190) and no link; fix: add the range and hyperlink "booking page" to /pottery-classes-sheffield. Contact page showed a raw Squarespace editor warning above the footer; fix: configure storage or delete the unconfigured newsletter block.</p>
+    <p><strong>Just In Cakes Co.</strong> — Christmas page said collection on Fridays/Saturdays, but Elf on the Shelf box listed Monday 30 Nov 4–6 pm; fix: add a callout at the top of /christmas flagging the separate Monday evening window. Sourdough cutoff: homepage said Tuesday midnight, /sourdough said Wednesday midnight; fix: align both to the same day. Contact page said collections only during opening hours (closed Mon/Tue), but /christmas offered Tuesday 22 Dec and evening pickup; fix: add a note on /contact that special Christmas dates override regular hours.</p>
+    <div class="lbl">Implementation guidance</div>
+    <p>Where the platform is verified (Squarespace, Wix, Shopify, WordPress), we include a short owner-friendly path: page to edit → section to locate → what to change → example wording (labelled as suggestion) → preview/publish check → visitor test. Where unverified: platform-neutral guidance only. We never invent menu names, settings, or capabilities.</p>
+    <div class="lbl">Quality control before finalising</div>
+    <ul class="pdf-structure">
+      <li>Issue directly supported by evidence?</li>
+      <li>Relevant pages checked for existing solutions?</li>
+      <li>Solution addresses the same issue?</li>
+      <li>Realistic for this owner's skill level?</li>
+      <li>Assumptions labelled?</li>
+      <li>Owner couldn't reasonably say "we already have that"?</li>
+      <li>No invented prices, hours, policies, metrics, or financial claims?</li>
+      <li>Observed facts separated from interpretations?</li>
+    </ul>
+  </div>
+</section>
+
 <!-- ============================ COMMON PROBLEMS ============================ -->
 <section class="page-break">
   <h2><span class="kicker">Findings</span>The most common problems found</h2>
@@ -251,33 +329,45 @@
   </div>
 </section>
 
-<!-- ============================ EXAMPLES ============================ -->
+<!-- ============================ PDF STRUCTURE ============================ -->
 <section class="page-break">
-  <h2><span class="kicker">Examples</span>Three audits in detail</h2>
-  <p>Here are three representative reviews showing the structure used: issue, evidence, why it matters, and fix.</p>
+  <h2><span class="kicker">Deliverable</span>What each audit PDF contains</h2>
+  <p>All 16 reports share the same standardised 3-page A4 layout (Georgia, per-business accent colour, left accent bar on page 1).</p>
 
-  <div class="example-card">
-    <div class="head"><div class="num">1.</div><h3>Just In Cakes Co. — Contradictory Christmas collection dates</h3></div>
-    <div class="meta">justincakesco.com/christmas</div>
-    <p><strong>Issue:</strong> The page intro states Christmas pre-order collections run on Fridays and Saturdays in December, whereas the Elf on the Shelf box is listed for collection on Monday, Nov 30th (4pm–6pm).</p>
-    <p><strong>Why it matters:</strong> Conflicting collection dates create uncertainty for customers placing time-sensitive holiday orders.</p>
-    <p><strong>Fix:</strong> Add a callout note at the top of /christmas flagging the separate Monday evening pickup window.</p>
+  <div class="stage-card">
+    <div class="head"><div class="num">Layout</div><h3>Page-by-page structure</h3></div>
+    <ul class="pdf-structure">
+      <li><strong>Eyebrow:</strong> <code>WEBSITE CUSTOMER-JOURNEY REVIEW</code> (9.5 pt, bold, uppercase, accent colour)</li>
+      <li><strong>H1:</strong> Business name (20 pt, dark)</li>
+      <li><strong>Meta line:</strong> <code>Website reviewed: [url] | Focus: [3-issue summary]</code> (10 pt, bold, accent underline)</li>
+      <li><strong>Intro:</strong> 1 paragraph — perspective taken, what was found</li>
+      <li><strong>Three numbered H2 issues</strong> (14 pt, accent), each with H3 subsections:<br>
+      &nbsp;&nbsp;<code>What's the issue?</code> / <code>Why it matters</code> / <code>What I recommend</code> / <code>Alternative</code> (11.5 pt, dark)
+      </li>
+      <li><strong>Callout boxes</strong> (optional): suggested copy, tables, or bullet summaries — pale background, accent left border</li>
+      <li><strong>Summary H2:</strong> 1 paragraph tying the three fixes together</li>
+      <li><strong>Footer:</strong> <code>Prepared by Enzo | enzputim@gmail.com</code> + page X of 3 (8.5 pt, grey)</li>
+    </ul>
   </div>
 
-  <div class="example-card">
-    <div class="head"><div class="num">2.</div><h3>St. Joseph BJJ &amp; MMA — Broken email link</h3></div>
-    <div class="meta">sjbjjmma.com/contact-us</div>
-    <p><strong>Issue:</strong> The email address is linked as https://stjoebjj@gmail.com instead of mailto:stjoebjj@gmail.com. Clicking it loads a browser error instead of opening an email draft.</p>
-    <p><strong>Why it matters:</strong> Anyone clicking your email is actively trying to ask about classes. A broken link is an immediate dead end.</p>
-    <p><strong>Fix:</strong> Update the link to mailto:stjoebjj@gmail.com.</p>
-  </div>
-
-  <div class="example-card">
-    <div class="head"><div class="num">3.</div><h3>Mom's Pet Grooming — No booking action on pricing page</h3></div>
-    <div class="meta">momspetgroomingva.com/services</div>
-    <p><strong>Issue:</strong> The Services page presents weight-based rates but ends with no button or prompt to book. Visitors must scroll back up and open Contact separately.</p>
-    <p><strong>Why it matters:</strong> Finding the exact price is when a visitor is most ready to book. Ending the page without a next step loses the sale.</p>
-    <p><strong>Fix:</strong> Place a booking call-to-action directly beneath the pricing table linking to Contact, alongside the phone number.</p>
+  <div class="stage-card">
+    <div class="head"><div class="num">Accent colours used</div><h3>Per-business colour coding</h3></div>
+    <p>Each business gets a distinct accent colour used for the eyebrow, H2 headings, header rule, meta underline, callout borders, and table headers. Examples from this set:</p>
+    <table>
+      <thead><tr><th>Business</th><th>Accent</th><th>Business</th><th>Accent</th></tr></thead>
+      <tbody>
+        <tr><td>Bob's Canvas Shop</td><td>#1D4E68</td><td>Just In Cakes Co.</td><td>#9D174D</td></tr>
+        <tr><td>Insight Music School</td><td>#2B3A67</td><td>Les Fleurs (Bristol)</td><td>#2E4A3D</td></tr>
+        <tr><td>Jacksonville Pottery</td><td>#8C4A27</td><td>Biscuit Clothing</td><td>#5B3A29</td></tr>
+        <tr><td>Mom's Pet Grooming</td><td>#5B3A29</td><td>Black Fox Bindery</td><td>#1D4E68</td></tr>
+        <tr><td>Nibbles Ice Cream</td><td>#9D174D</td><td>Andrew Walker Ceramics</td><td>#8C4A27</td></tr>
+        <tr><td>Safe Roads Driver Training</td><td>#0F3D3E</td><td>Billy's Bikes</td><td>#0E7490</td></tr>
+        <tr><td>St. Joseph BJJ &amp; MMA</td><td>#991B1B</td><td></td><td></td></tr>
+        <tr><td>Sunshine Locals</td><td>#B45309</td><td></td><td></td></tr>
+        <tr><td>The Clean Finatics Ltd.</td><td>#0E7490</td><td></td><td></td></tr>
+        <tr><td>The Secret Kingdoms</td><td>#2E4A3D</td><td></td><td></td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
@@ -295,13 +385,15 @@
   <h3>All audit reports are in the GitHub repository</h3>
   <p>Sixteen standardized audit PDFs are stored in <code>originals/audits/</code>. Each PDF matches the structure above — one report per business, three issues with evidence and fixes.</p>
 
+  <h3>Working references (in this repo)</h3>
   <table>
     <thead>
-      <tr><th>Folder</th><th>Contents</th></tr>
+      <tr><th>File</th><th>Purpose</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>originals/audits/</code></td><td>16 standardized website review PDFs (3 issues each, with fixes)</td></tr>
-      <tr><td><code>originals/AUDIT_INDEX.md</code></td><td>Full catalogue of every audit</td></tr>
+      <tr><td><code>AUDIT_PROCESS.md</code></td><td>End-to-end process for producing one audit PDF — from business understanding through PDF output</td></tr>
+      <tr><td><code>FIX_STANDARDS.md</code></td><td>What qualifies as a recommendation, warning signs for weak fixes, implementation guidance</td></tr>
+      <tr><td><code>BUSINESS_FINDER.md</code></td><td>Prospect selection, verification, inspection, scoring, and outreach draft standards</td></tr>
     </tbody>
   </table>
 
