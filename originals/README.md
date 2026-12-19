@@ -26,8 +26,7 @@ originals/
 │   ├── Black Fox Bindery — Website Review.pdf
 │   ├── Andrew Walker Ceramics — Website Review.pdf
 │   └── Billy's Bikes — Website Review.pdf
-├── emails/                        ← empty; add exported sent-emails if you have them
-└── notes/                         ← empty (outreach record removed)
+└── emails/                        ← empty; add exported sent-emails if you have them
 ```
 
 ## Headline numbers

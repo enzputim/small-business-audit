@@ -22,8 +22,7 @@ auditing-business/
 │   ├── README.md                             ← what's here + headline numbers
 │   ├── AUDIT_INDEX.md                        ← catalogue of every audit
 │   ├── audits/                               ← 17 website review PDFs (3 issues each)
-│   ├── emails/                               ← empty; add exported sent-emails if you have them
-│   └── notes/   ← empty (outreach record removed)
+│   └── emails/                               ← empty; add exported sent-emails if you have them
 ```
 
 ## What was done

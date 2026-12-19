@@ -5,7 +5,6 @@ Catalog of the website audit materials stored in `originals/`. All 17 audit PDFs
 ## Contents
 
 - `audits/` — 17 website customer-journey review PDFs (each with 3 prioritised issues, "why it matters" and "what I recommend" per issue, plus a summary)
-- `notes/` — empty (outreach record removed)
 - `emails/` — empty (no exported sent-email files available; add them if you have them)
 
 ## Website customer-journey reviews (`audits/`)
