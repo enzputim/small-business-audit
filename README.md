@@ -9,7 +9,6 @@ This folder collects the small-business website audit project — 17 websites au
 | The main audit report | [`index.html`](index.html) — live at enzputim.github.io/small-business-audit/ |
 | PDF version of the report | [`audit-report.pdf`](audit-report.pdf) |
 | All 17 audit PDFs | [`originals/audits/`](originals/audits/) |
-| Outreach record (6 businesses) | [`originals/notes/small_business_website_fixes_audit_handoff (1).md`](originals/notes/small_business_website_fixes_audit_handoff%20(1).md) |
 | Full catalogue | [`originals/AUDIT_INDEX.md`](originals/AUDIT_INDEX.md) |
 
 ## Folder map
@@ -24,8 +23,7 @@ auditing-business/
 │   ├── AUDIT_INDEX.md                        ← catalogue of every audit
 │   ├── audits/                               ← 17 website review PDFs (3 issues each)
 │   ├── emails/                               ← empty; add exported sent-emails if you have them
-│   └── notes/
-│       └── small_business_website_fixes_audit_handoff (1).md  ← outreach record for 6 businesses
+│   └── notes/   ← empty (outreach record removed)
 ```
 
 ## What was done

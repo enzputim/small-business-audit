@@ -27,8 +27,7 @@ originals/
 │   ├── Andrew Walker Ceramics — Website Review.pdf
 │   └── Billy's Bikes — Website Review.pdf
 ├── emails/                        ← empty; add exported sent-emails if you have them
-└── notes/
-    └── small_business_website_fixes_audit_handoff (1).md   ← outreach record for 6 businesses
+└── notes/                         ← empty (outreach record removed)
 ```
 
 ## Headline numbers
