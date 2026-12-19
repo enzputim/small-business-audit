@@ -1,0 +1,18 @@
+{
+  "Acme Corp": {
+    "business": "Acme Corp",
+    "fixes": []
+  },
+  "Beta LLC": {
+    "business": "Beta LLC",
+    "fixes": []
+  },
+  "Gamma Ltd": {
+    "business": "Gamma Ltd",
+    "fixes": []
+  },
+  "Delta Co": {
+    "business": "Delta Co",
+    "fixes": []
+  }
+}

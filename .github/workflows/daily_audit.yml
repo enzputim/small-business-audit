@@ -1,0 +1,24 @@
+name: Daily Audit Workflow
+
+on:
+  schedule:
+    - cron: '0 9 * * *'  # every day at 09:00 UTC
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Run daily workflow
+        run: ./scripts/run_daily.sh
