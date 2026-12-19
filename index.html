@@ -38,6 +38,17 @@
   .cover .stat { flex: 1; border-top: 1.2pt solid #d9a441; padding-top: 4mm; }
   .cover .stat .num { font-family: "DejaVu Sans", sans-serif; font-size: 25pt; font-weight: bold; color: #fbf8f0; line-height: 1; margin-bottom: 2.5mm; }
   .cover .stat .lbl { font-family: "DejaVu Sans", sans-serif; font-size: 8pt; line-height: 1.4; color: #b9c3d3; }
+  .cover .stat.big .num { font-size: 34pt; }
+  .cover .stat.big .lbl { font-size: 9pt; }
+
+  .all-reports {
+    margin-top: 6mm;
+    padding-top: 3mm;
+    border-top: 1pt solid #34455e;
+    font-family: "DejaVu Sans", sans-serif; font-size: 8.5pt; color: #cfd6e2; line-height: 1.5;
+  }
+  .all-reports .rule { width: 40mm; height: 1.5mm; background: #d9a441; margin-bottom: 2mm; }
+  .all-reports .text { max-width: 150mm; }
   .cover .footer { position: absolute; left: 20mm; right: 20mm; bottom: 16mm; border-top: 0.6pt solid #34455e; padding-top: 4mm; font-family: "DejaVu Sans", sans-serif; font-size: 7.8pt; line-height: 1.55; color: #95a3b8; }
 
   /* HEADINGS */
@@ -86,16 +97,19 @@
   <div class="subtitle">Common problems found across 17 small-business websites — with real examples, fixes, and links to the full audit reports.</div>
 
   <div class="stats">
-    <div class="stat">
+    <div class="stat big">
       <div class="num">17</div>
       <div class="lbl">website audits</div>
     </div>
-    <div class="stat">
+    <div class="stat big">
       <div class="num">51</div>
       <div class="lbl">specific issues identified (3 per audit)</div>
     </div>
-    <div class="stat">
-      <div class="lbl">All reports in the repository</div>
+  </div>
+  <div class="all-reports">
+    <div class="rule"></div>
+    <div class="text">
+      <strong>All 17 audit reports</strong> are in the repository — one per business, each with three issues, evidence, and fixes.
     </div>
   </div>
 
