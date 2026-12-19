@@ -1,6 +1,6 @@
 # Small-Business Website Audit Project
 
-This folder collects the small-business website audit project — 17 websites audited, each with a written review of three specific issues, why each matters, and a practical fix.
+This folder holds 16 small-business website audits. Each review covers three specific issues found on the live website, why each issue matters, and a practical fix the owner can make in their site editor.
 
 ## Start here
 
@@ -8,7 +8,7 @@ This folder collects the small-business website audit project — 17 websites au
 |---|---|
 | The main audit report | [`index.html`](index.html) — live at enzputim.github.io/small-business-audit/ |
 | PDF version of the report | [`audit-report.pdf`](audit-report.pdf) |
-| All 17 audit PDFs | [`originals/audits/`](originals/audits/) |
+| All 16 audit PDFs | [`originals/audits/`](originals/audits/) |
 | Full catalogue | [`originals/AUDIT_INDEX.md`](originals/AUDIT_INDEX.md) |
 
 ## Folder map
@@ -18,27 +18,26 @@ auditing-business/
 ├── README.md                                 ← this file
 ├── index.html                                ← main audit report (served via GitHub Pages)
 ├── audit-report.pdf                          ← PDF version of the report
-├── originals/
-│   ├── README.md                             ← what's here + headline numbers
-│   ├── AUDIT_INDEX.md                        ← catalogue of every audit
-│   ├── audits/                               ← 17 website review PDFs (3 issues each)
-│   └── emails/                               ← empty; add exported sent-emails if you have them
+└── originals/
+    ├── README.md                             ← what's here + headline numbers
+    ├── AUDIT_INDEX.md                        ← catalogue of every audit
+    └── audits/                               ← 16 website review PDFs (3 issues each)
 ```
 
 ## What was done
 
-I audited the websites of 17 small businesses. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.
+I audited the websites of 16 small businesses. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.
 
 **Headline numbers:**
-- 17 website audits
-- 51 specific issues identified (3 per audit)
-- 17 full audit reports in the repository
+- 16 website audits
+- 48 specific issues identified (3 per audit)
+- 16 full audit reports in the repository
 
 Sectors covered: bakery, florist, clothing boutique, bookbinding studio, pottery classes, bike shop, canvas/marine upholstery, music lessons, pet grooming, ice cream, driving school, martial arts, local business directory, commercial cleaning, bookshop.
 
 ## What the report covers (`index.html`)
 
-The report explains the project, lists the five most common problems found across all 17 audits (with real examples and fixes), shows three detailed audit case studies, and lists every business audited. All 17 individual audit PDFs are in `originals/audits/` for verification.
+The report explains the project, lists the five most common problems found across all 16 audits (with real examples and fixes), shows three detailed audit case studies, and lists every business audited. All 16 individual audit PDFs are in `originals/audits/` for verification.
 
 ## GitHub Pages
 
