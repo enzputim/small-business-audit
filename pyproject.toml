@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+  "ignore::DeprecationWarning:weasyprint.*",
+]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+ignore_missing_imports = true
+allow_redefinition = true
+check_untyped_defs = false
+exclude = ["tests/", "originals/"]
+
+[tool.flake8]
+max-line-length = 120
+extend-ignore = "E203,E501,W503"
+exclude = ".git,__pycache__,private,originals,agents,data,venv,.venv"

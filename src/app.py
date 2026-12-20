@@ -1,22 +1,22 @@
 """Small-business audit application — command-line entry point.
 
 Usage:
-  python -m src.app init-db              # initialise SQLite DB + schema
-  python -m src.app run-daily            # execute the full daily routine
-  python -m src.app dashboard            # show current state / metrics
-  python -m src.app discover             # discover candidate businesses
-  python -m src.app qualify              # qualify new businesses
-  python -m src.app research <business_id>        # crawl a business website
-  python -m src.app qc <business_id>              # run multi-stage quality control
-  python -m src.app outreach <business_id> <fix_id>  # draft an outreach email
-  python -m src.app pdf <business_id>             # generate a business-specific audit PDF
-  python -m src.app sync-inbox           # synchronise and classify incoming replies
-  python -m src.app schedule             # configure daily automation
-  python -m src.app backup               # create a timestamped DB backup
-  python -m src.app restore <path>       # restore DB from a backup
-  python -m src.app portfolio            # generate verified portfolio preview
-  python -m src.app snapshot             # snapshot current published portfolio
-  python -m src.app web                  # start local dashboard UI (http://127.0.0.1:5000)
+  python3 -m src.app init-db              # initialise SQLite DB + schema
+  python3 -m src.app run-daily            # execute the full daily routine
+  python3 -m src.app dashboard            # show current state / metrics
+  python3 -m src.app discover             # discover candidate businesses
+  python3 -m src.app qualify              # qualify new businesses
+  python3 -m src.app research <business_id>        # crawl a business website
+  python3 -m src.app qc <business_id>              # run multi-stage quality control
+  python3 -m src.app outreach <business_id> <fix_id>  # draft and queue outreach for approval
+  python3 -m src.app pdf <business_id>             # generate + QA a business-specific audit PDF
+  python3 -m src.app sync-inbox           # synchronise and classify incoming replies
+  python3 -m src.app schedule             # show authoritative scheduling config (cron)
+  python3 -m src.app backup               # create a consistent timestamped DB backup
+  python3 -m src.app restore <path>       # validate and restore DB from a backup
+  python3 -m src.app portfolio            # generate verified portfolio preview (never publishes)
+  python3 -m src.app snapshot             # snapshot current published portfolio
+  python3 -m src.app web                  # start local dashboard UI (http://127.0.0.1:5000)
 """
 from __future__ import annotations
 
@@ -30,20 +30,28 @@ from .discovery import discover, ingest_candidates
 from .qualification import qualify_all
 from .research import BrowserRenderer, research_business
 from .quality_control import QualityControl
-from .outreach import draft_outreach, list_awaiting_approval, count_sent_today
+from .outreach import (
+    count_sent_today,
+    draft_outreach,
+    list_awaiting_approval,
+    submit_for_approval,
+)
 from .conversations import sync_inbox
 from .pdf import generate_audit_pdf, qa_pdf
-from .automation import AutomationScheduler, schedule_via_opencode, schedule_via_cron
+from .automation import AutomationScheduler, scheduler_status
 from .backup import backup, list_backups, restore
-from .portfolio import portfolio_metrics, generate_portfolio_preview, portfolio_diff, snapshot_current
-from .dashboard_web import run as run_web
+from .portfolio import (
+    generate_portfolio_preview,
+    portfolio_diff,
+    portfolio_metrics,
+    snapshot_current,
+)
+from .dashboard_web import dashboard_token, run as run_web
 from .repositories import (
     get_business,
-    get_fix_recommendations,
-    get_outreach_draft,
     get_dashboard_counts,
-    get_businesses_by_status,
-    get_pending_approvals,
+    get_fix_recommendations,
+    get_outreach_draft_by_id,
     list_businesses,
 )
 
@@ -60,6 +68,10 @@ def cmd_run_daily() -> None:
 
 
 def cmd_discover() -> None:
+    if CONFIG.discovery_offline:
+        print("Discovery offline mode enabled (AUDIT_DISCOVERY_OFFLINE=true); no live requests made.")
+        discover()
+        return
     candidates = discover()
     created = ingest_candidates(candidates)
     print(f"Discovered {len(candidates)} candidates; created {len(created)} new business records")
@@ -81,44 +93,67 @@ def cmd_research(business_id: str) -> None:
 
 
 def cmd_qc(business_id: str) -> None:
-    qc = QualityControl(business_id)
     biz = get_business(business_id)
-    result = qc.run_full_pipeline(biz["website"])
+    if not biz:
+        print(f"Unknown business {business_id}")
+        return
+    qc = QualityControl(business_id)
+    result = qc.run_full_pipeline(biz["website"], reuse_research=True)
     print(f"QC for {biz['name']}: {result['pages_inspected']} pages, "
           f"{result['candidate_issues']} candidate issues, "
           f"{result['fixes_drafted']} fixes drafted, "
-          f"{result['fixes_approved']} approved")
-    if result["errors"]:
+          f"{result['fixes_approved']} approved ({result['status']})")
+    if result.get("errors"):
         print("Errors:", result["errors"])
+    if result.get("stage_warnings"):
+        print("Warnings:", result["stage_warnings"])
 
 
 def cmd_outreach(business_id: str, fix_id: str) -> None:
     biz = get_business(business_id)
+    if not biz:
+        print(f"Unknown business {business_id}")
+        return
     fixes = get_fix_recommendations(business_id)
     if not any(f["id"] == fix_id for f in fixes):
-        print(f"Fix {fix_id} not found")
-        return
-    if get_outreach_draft(business_id, status="sent"):
-        print("Outreach draft already exists for this business")
+        print(f"Fix {fix_id} not found for business {business_id}")
         return
     draft = draft_outreach(business_id=business_id, fix_id=fix_id)
-    print(f"Drafted outreach for {biz['name']}: {draft.subject}")
+    if draft.status == "draft":
+        submit_for_approval(draft.id)
+    current = get_outreach_draft_by_id(draft.id) or {}
+    print(f"Outreach draft for {biz['name']} (status: {current.get('status', draft.status)}; not sent):")
+    print(f"  To: {draft.recipient or '(no recipient resolved)'}")
+    print(f"  Subject: {draft.subject}")
     print(draft.body[:400])
+    print("Approve in the dashboard; sending is a separate explicit action.")
 
 
 def cmd_pdf(business_id: str) -> None:
     biz = get_business(business_id)
-    result = generate_audit_pdf(business_id=business_id)
-    qa = qa_pdf(result["audit_id"])
-    print(f"Generated audit PDF: {result['filename']}")
+    if not biz:
+        print(f"Unknown business {business_id}")
+        return
+    try:
+        result = generate_audit_pdf(business_id=business_id)
+    except Exception as exc:
+        print(f"PDF generation failed: {exc}")
+        return
+    qa = result.get("qa") or qa_pdf(result["audit_id"])
+    print(f"Generated audit PDF: {result['filename']} (status: {result.get('status')})")
     print(f"QA: {'PASS' if qa.get('ok') else 'FAIL'}")
     for c in qa.get("checks", []):
-        print(f"  {c['name']}: {'OK' if c.get('ok') else 'FAIL'} {c.get('value','')}")
+        print(f"  {c['name']}: {'OK' if c.get('ok') else 'FAIL'} {c.get('value', '')}")
 
 
 def cmd_sync_inbox() -> None:
     result = sync_inbox()
-    print(f"Synced {result.get('synced', 0)} messages")
+    if result.get("note"):
+        print(f"Inbox sync: {result['note']} (synced {result.get('synced', 0)})")
+    if result.get("error"):
+        print(f"Inbox sync error: {result['error']}")
+    print(f"Synced {result.get('synced', 0)} new messages "
+          f"({result.get('skipped_duplicates', 0)} duplicates skipped)")
     for c in result.get("classified", []):
         print(f"  {c['sender']}: {c['classification']} ({c['confidence']})")
 
@@ -129,16 +164,21 @@ def cmd_dashboard() -> None:
     for key, value in counts.items():
         print(f"  {key}: {value}")
     print(f"\nPending outreach approvals: {len(list_awaiting_approval())}")
-    print(f"Messages sent today: {count_sent_today()}")
+    print(f"Messages provider-accepted today (not delivery): {count_sent_today()}")
 
 
 def cmd_schedule() -> None:
-    if CONFIG.automation_scheduler == "opencode":
-        result = schedule_via_opencode()
-        print(f"OpenCode automation: {result}")
-    else:
-        print("Cron fallback line:")
-        print(schedule_via_cron())
+    status = scheduler_status()
+    print("Authoritative scheduler: cron (OpenCode native automation disabled)")
+    if CONFIG.automation_scheduler != "cron":
+        print(
+            f"Note: AUDIT_AUTOMATION_SCHEDULER={CONFIG.automation_scheduler!r} is ignored; "
+            "cron is the single authoritative scheduler."
+        )
+    print(f"Automation enabled: {status['automation_enabled']}")
+    print(f"Timezone: {status['timezone']}")
+    print("Recommended crontab entry:")
+    print(status["cron_line"])
 
 
 def cmd_backup() -> None:
@@ -157,7 +197,7 @@ def cmd_portfolio() -> None:
     for k, v in m.items():
         print(f"  {k}: {v}")
     preview = generate_portfolio_preview()
-    print(f"Preview written to: {preview}")
+    print(f"Preview written to: {preview} (never auto-published)")
     diff = portfolio_diff()
     if diff:
         print("\n--- Diff vs current index.html (review before publishing) ---")
@@ -173,8 +213,11 @@ def cmd_snapshot() -> None:
 
 def cmd_web() -> None:
     """Start the local web dashboard (control panel)."""
-    print("Starting dashboard at http://127.0.0.1:5000")
-    print("Open that URL in your browser. Press Ctrl+C to stop.")
+    host = CONFIG.dashboard_host
+    port = CONFIG.dashboard_port
+    print(f"Starting dashboard at http://{host}:{port}")
+    print("Sign in with the dashboard token (AUDIT_DASHBOARD_TOKEN or private/.dashboard_token).")
+    print("Press Ctrl+C to stop.")
     run_web()
 
 

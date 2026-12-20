@@ -18,7 +18,7 @@ from typing import Iterator, Optional
 from .config import CONFIG
 
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -277,6 +277,13 @@ CREATE TABLE IF NOT EXISTS outreach_drafts (
     business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
     research_run_id TEXT REFERENCES research_runs(id) ON DELETE SET NULL,
     fix_recommendation_id TEXT REFERENCES fix_recommendations(id) ON DELETE SET NULL,
+    recipient TEXT,                      -- resolved recipient email (private)
+    recipient_source TEXT,               -- business_contact | contact | explicit
+    kind TEXT NOT NULL DEFAULT 'initial',-- initial | reply
+    in_reply_to TEXT,                    -- Message-ID being replied to (threading)
+    references_header TEXT,              -- References header value (threading)
+    reply_to_inbound_id TEXT,            -- inbound message this reply answers
+    attachment_path TEXT,                -- private file path to attach (e.g. requested audit PDF)
     subject TEXT NOT NULL,
     body TEXT NOT NULL,
     status TEXT NOT NULL,                -- draft | awaiting_approval | approved | rejected | sent | superseded
@@ -416,19 +423,74 @@ CREATE INDEX IF NOT EXISTS idx_inbound_business ON inbound_messages(business_id)
 CREATE INDEX IF NOT EXISTS idx_inbound_provider_id ON inbound_messages(provider_message_id);
 CREATE INDEX IF NOT EXISTS idx_conversation_business ON conversations(business_id);
 CREATE INDEX IF NOT EXISTS idx_events_created ON events(created_at);
+CREATE INDEX IF NOT EXISTS idx_outreach_business_status ON outreach_drafts(business_id, status);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_business_created ON ai_usage(business_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_approvals_entity ON approvals(entity_type, entity_id, status);
 """
 
-# Per-version migration SQL (idempotent). Each entry runs once in order.
+# Per-version migration SQL/operations. Each entry runs once in order.
 # Version 1 is the base SCHEMA applied directly in init_db.
-MIGRATIONS = {}
+MIGRATIONS = {
+    13: {
+        "add_columns": [
+            ("outreach_drafts", "recipient", "TEXT"),
+            ("outreach_drafts", "recipient_source", "TEXT"),
+            ("outreach_drafts", "kind", "TEXT NOT NULL DEFAULT 'initial'"),
+            ("outreach_drafts", "in_reply_to", "TEXT"),
+            ("outreach_drafts", "references_header", "TEXT"),
+            ("outreach_drafts", "reply_to_inbound_id", "TEXT"),
+            ("outreach_drafts", "attachment_path", "TEXT"),
+        ],
+        "sql": [
+            # Deduplicate any inbound rows before enforcing provider uniqueness.
+            "DELETE FROM inbound_messages WHERE rowid NOT IN "
+            "(SELECT MIN(rowid) FROM inbound_messages GROUP BY provider_message_id)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_inbound_provider_unique "
+            "ON inbound_messages(provider_message_id)",
+            # Renumber pre-existing duplicate (business_id, version) audit rows
+            # to fresh, conflict-free versions rather than deleting audit history.
+            "CREATE TEMP TABLE _migration_generated_audit_versions AS "
+            "SELECT d.id AS id, m.max_version + ROW_NUMBER() OVER ("
+            "  PARTITION BY d.business_id ORDER BY d.created_at, d.rid"
+            ") AS new_version "
+            "FROM ("
+            "  SELECT id, business_id, created_at, rowid AS rid, "
+            "         ROW_NUMBER() OVER ("
+            "           PARTITION BY business_id, version ORDER BY created_at, rowid"
+            "         ) AS duplicate_rank "
+            "  FROM generated_audits"
+            ") d JOIN ("
+            "  SELECT business_id, MAX(version) AS max_version "
+            "  FROM generated_audits GROUP BY business_id"
+            ") m ON m.business_id = d.business_id "
+            "WHERE d.duplicate_rank > 1",
+            "UPDATE generated_audits SET version = ("
+            "  SELECT f.new_version FROM temp._migration_generated_audit_versions f "
+            "  WHERE f.id = generated_audits.id"
+            ") WHERE id IN (SELECT id FROM temp._migration_generated_audit_versions)",
+            "DROP TABLE temp._migration_generated_audit_versions",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_generated_audits_business_version "
+            "ON generated_audits(business_id, version)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_reply_draft_inbound "
+            "ON outreach_drafts(reply_to_inbound_id) WHERE reply_to_inbound_id IS NOT NULL",
+            "CREATE INDEX IF NOT EXISTS idx_outreach_business_status "
+            "ON outreach_drafts(business_id, status)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_usage_business_created "
+            "ON ai_usage(business_id, created_at)",
+            "CREATE INDEX IF NOT EXISTS idx_approvals_entity "
+            "ON approvals(entity_type, entity_id, status)",
+        ],
+    },
+}
 
 
 def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
     path = db_path or CONFIG.db_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=15000")
     return conn
 
 
@@ -443,6 +505,25 @@ def transaction(db_path: Optional[Path] = None) -> Iterator[sqlite3.Connection]:
         raise
     finally:
         conn.close()
+
+
+def _column_exists(conn: sqlite3.Connection, table: str, column: str) -> bool:
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    return any(r["name"] == column for r in rows)
+
+
+def _apply_migration(conn: sqlite3.Connection, version: int) -> None:
+    migration = MIGRATIONS.get(version)
+    if not migration:
+        return
+    if isinstance(migration, str):
+        conn.executescript(migration)
+        return
+    for table, column, definition in migration.get("add_columns", []):
+        if not _column_exists(conn, table, column):
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    for statement in migration.get("sql", []):
+        conn.execute(statement)
 
 
 def init_db(db_path: Optional[Path] = None) -> int:
@@ -463,14 +544,16 @@ def init_db(db_path: Optional[Path] = None) -> int:
         ).fetchone()
         current = int(row["value"]) if row else 0
         if current < SCHEMA_VERSION:
-            for version in range(current + 1, SCHEMA_VERSION + 1):
-                sql = MIGRATIONS.get(version)
-                if sql:
-                    conn.executescript(sql)
+            for version in range(max(1, current + 1), SCHEMA_VERSION + 1):
+                _apply_migration(conn, version)
             conn.execute(
-                "INSERT INTO meta(key, value, updated_at) VALUES('schema_version', ?, ?)",
+                "INSERT INTO meta(key, value, updated_at) VALUES('schema_version', ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
                 (str(SCHEMA_VERSION), _now()),
             )
+        else:
+            # Ensure latest indexes/columns exist even if a DB was hand-edited.
+            _apply_migration(conn, SCHEMA_VERSION)
         return SCHEMA_VERSION
 
 

@@ -1,41 +1,76 @@
 #!/usr/bin/env bash
 # Startup script for the Small-Business Audit system.
-# Runs the daily cycle (discovery, research, QC, outreach drafting),
-# then opens the dashboard in your browser so you only need to click "Approve"
-# on any drafts. Safe to run repeatedly — the daily cycle is idempotent.
-set -e
+#
+# Runs the daily cycle (idempotent), starts the dashboard on localhost by default,
+# and prints the sign-in instructions. No email is ever sent automatically and
+# the dashboard requires the access token.
+#
+# LAN / phone access is opt-in: set AUDIT_DASHBOARD_HOST=0.0.0.0 in .env.
+set -euo pipefail
 
-cd /home/enzputim/auditing-business
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
 
-# Load environment variables if present
+PYTHON_BIN="${AUDIT_PYTHON:-python3}"
+
 if [ -f .env ]; then
   set -a
+  # shellcheck disable=SC1091
   . ./.env
   set +a
 fi
 
-# Ensure the database exists
-python3 -m src.app init-db >/dev/null 2>&1 || true
+HOST="${AUDIT_DASHBOARD_HOST:-127.0.0.1}"
+PORT="${AUDIT_DASHBOARD_PORT:-5000}"
+mkdir -p private/logs
+LOG_FILE="private/logs/dashboard.log"
 
 echo "=== Running daily audit cycle ==="
-python3 -m src.app run-daily
+"$PYTHON_BIN" -m src.app init-db >/dev/null
+"$PYTHON_BIN" -m src.app run-daily
 
 echo "=== Starting dashboard ==="
-# Start the dashboard in the background
-python3 -m src.app web > private/logs/dashboard.log 2>&1 &
+"$PYTHON_BIN" -m src.app web > "$LOG_FILE" 2>&1 &
 WEB_PID=$!
 
-# Wait for the dashboard to be ready
-for i in $(seq 1 30); do
-  if curl -s http://127.0.0.1:5000/ >/dev/null 2>&1; then
+# Wait for the dashboard readiness endpoint.
+READY=0
+for _ in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:${PORT}/healthz" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  if ! kill -0 "$WEB_PID" 2>/dev/null; then
     break
   fi
   sleep 1
 done
 
-# Open the dashboard in the default browser
-xdg-open http://127.0.0.1:5000/ 2>/dev/null || true
+if [ "$READY" -ne 1 ]; then
+  echo "Dashboard failed to become ready. See $LOG_FILE" >&2
+  wait "$WEB_PID" || true
+  exit 1
+fi
 
-echo "Dashboard running at http://127.0.0.1:5000 (or http://100.115.92.26:5000 from your phone)"
+echo "Dashboard ready at http://${HOST}:${PORT}/"
+if [ -f private/.dashboard_token ]; then
+  echo "Access token is stored in private/.dashboard_token — paste it on the sign-in page."
+elif [ -n "${AUDIT_DASHBOARD_TOKEN:-}" ]; then
+  echo "Use AUDIT_DASHBOARD_TOKEN from .env to sign in."
+else
+  echo "Generate/read the access token from private/.dashboard_token after startup."
+fi
+
+if [ "$HOST" = "127.0.0.1" ] || [ "$HOST" = "localhost" ] || [ "$HOST" = "::1" ]; then
+  echo "Listening on localhost only. For phone access on a trusted network set AUDIT_DASHBOARD_HOST=0.0.0.0."
+else
+  echo "WARNING: dashboard is exposed on the network (host ${HOST}); access token required."
+fi
+
+if [ -n "${DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true
+fi
+
 echo "Press Ctrl+C to stop."
-wait $WEB_PID
+trap 'kill "$WEB_PID" 2>/dev/null || true' INT TERM
+wait "$WEB_PID"

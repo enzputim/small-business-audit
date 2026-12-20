@@ -2,12 +2,17 @@ name: Scheduled test run (repository maintenance)
 
 on:
   schedule:
-    - cron: '0 9 * * *'  # daily 09:00 UTC — runs the test suite as a safety check
+    - cron: '0 9 * * *'  # daily 09:00 UTC — runs the offline test suite as a safety check
   workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      AUDIT_AI_PROVIDER: mock
+      AUDIT_EMAIL_PROVIDER: mock
+      AUDIT_DISCOVERY_OFFLINE: "true"
+      AUDIT_EMAIL_SEND_ENABLED: "false"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,8 +22,13 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install dependencies
-        run: pip install pytest
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libjpeg-dev libopenjp2-7
+
+      - name: Install Python dependencies
+        run: pip install -r requirements-dev.txt
 
       - name: Run test suite
         run: python -m pytest tests/ -q
