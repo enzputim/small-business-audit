@@ -1,0 +1,7 @@
+requests>=2.31
+beautifulsoup4>=4.12
+Flask>=3.0
+weasyprint>=62
+pypdfium2>=4.30
+Pillow>=10
+playwright>=1.44

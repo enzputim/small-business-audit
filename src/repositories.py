@@ -139,6 +139,49 @@ def get_business_by_website(website: str) -> Optional[dict]:
         return dict(row) if row else None
 
 
+def get_business_by_domain(domain: str) -> Optional[dict]:
+    """Find a business by normalised identity domain (dedup across www/scheme)."""
+    if not domain:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT b.* FROM businesses b "
+            "JOIN business_identity bi ON bi.business_id=b.id "
+            "WHERE bi.identity_type='domain' AND bi.identity_value=? LIMIT 1",
+            (domain.lower(),),
+        ).fetchone()
+        if row:
+            return dict(row)
+        # Fallback for older records without an identity row.
+        rows = conn.execute("SELECT * FROM businesses").fetchall()
+        for r in rows:
+            w = r["website"] or ""
+            host = w.split("://", 1)[-1].split("/", 1)[0].lower()
+            if host.startswith("www."):
+                host = host[4:]
+            if host == domain.lower():
+                return dict(r)
+        return None
+
+
+def update_business_status(business_id: str, status: str, **fields: Any) -> None:
+    """Update business status and optional columns without overwriting the rest."""
+    allowed = {
+        "rejected_reason", "qualification_confidence", "qualification_reason",
+        "contact_channel", "contact_channel_verified", "contact_channel_source",
+        "size_evidence", "size_uncertainty",
+    }
+    sets = ["status=?", "updated_at=?"]
+    values: list[Any] = [status, _now()]
+    for key, value in fields.items():
+        if key in allowed:
+            sets.append(f"{key}=?")
+            values.append(int(value) if key == "contact_channel_verified" else value)
+    values.append(business_id)
+    with transaction() as conn:
+        conn.execute(f"UPDATE businesses SET {', '.join(sets)} WHERE id=?", values)
+
+
 def list_businesses(status: Optional[str] = None) -> list[dict]:
     with connect() as conn:
         if status:
@@ -238,6 +281,14 @@ def upsert_contact(
     return cid
 
 
+def get_contacts_for_business(business_id: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM contacts WHERE business_id=? ORDER BY created_at", (business_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 # --------------------------------------------------------------------------- #
 # Do-not-contact
 # --------------------------------------------------------------------------- #
@@ -250,8 +301,21 @@ def add_do_not_contact(
     requested_at: Optional[str] = None,
     source: Optional[str] = None,
 ) -> str:
-    did = _new_id("dnc_")
+    """Record a do-not-contact entry idempotently (UNIQUE business_id, channel)."""
+    channel = (channel or "email").strip().lower()
     with transaction() as conn:
+        existing = conn.execute(
+            "SELECT id FROM do_not_contact WHERE business_id=? AND channel=?",
+            (business_id, channel),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE do_not_contact SET reason=?, contact_id=COALESCE(?, contact_id), "
+                "requested_at=COALESCE(requested_at, ?), source=COALESCE(source, ?) WHERE id=?",
+                (reason, contact_id, requested_at, source, existing["id"]),
+            )
+            return existing["id"]
+        did = _new_id("dnc_")
         conn.execute(
             "INSERT INTO do_not_contact(id, business_id, contact_id, channel, reason, requested_at, source, created_at) "
             "VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
@@ -263,8 +327,9 @@ def add_do_not_contact(
 def is_do_not_contact(business_id: str, channel: Optional[str] = None) -> bool:
     with connect() as conn:
         if channel:
+            channel = channel.strip().lower()
             row = conn.execute(
-                "SELECT 1 FROM do_not_contact WHERE business_id=? AND channel=? LIMIT 1",
+                "SELECT 1 FROM do_not_contact WHERE business_id=? AND (channel=? OR channel='all') LIMIT 1",
                 (business_id, channel),
             ).fetchone()
         else:
@@ -348,6 +413,24 @@ def get_pages_for_business(business_id: str) -> list[dict]:
         return [dict(r) for r in rows]
 
 
+def get_latest_page_content(page_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM page_content WHERE page_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (page_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_page_by_url(business_id: str, url: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM pages WHERE business_id=? AND (url=? OR final_url=?) ORDER BY inspected_at DESC LIMIT 1",
+            (business_id, url, url),
+        ).fetchone()
+        return dict(row) if row else None
+
+
 # --------------------------------------------------------------------------- #
 # Evidence
 # --------------------------------------------------------------------------- #
@@ -390,6 +473,21 @@ def get_confirmed_evidence(business_id: str) -> list[dict]:
         return [dict(r) for r in rows]
 
 
+def get_evidence_for_business(business_id: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM evidence WHERE business_id=? ORDER BY created_at",
+            (business_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_evidence(evidence_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM evidence WHERE id=?", (evidence_id,)).fetchone()
+        return dict(row) if row else None
+
+
 # --------------------------------------------------------------------------- #
 # Candidate issues
 # --------------------------------------------------------------------------- #
@@ -418,6 +516,25 @@ def add_candidate_issue(
             ),
         )
     return iid
+
+
+def link_candidate_issue_evidence(candidate_id: str, evidence_id: str) -> None:
+    with transaction() as conn:
+        conn.execute(
+            "UPDATE candidate_issues SET evidence_id=? WHERE id=?",
+            (evidence_id, candidate_id),
+        )
+
+
+def get_candidate_issue(candidate_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM candidate_issues WHERE id=?", (candidate_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def update_candidate_issue_status(candidate_id: str, status: str) -> None:
+    with transaction() as conn:
+        conn.execute("UPDATE candidate_issues SET status=? WHERE id=?", (status, candidate_id))
 
 
 # --------------------------------------------------------------------------- #
@@ -469,6 +586,12 @@ def update_fix_status(fix_id: str, status: str, rejection_reason: Optional[str] 
             "UPDATE fix_recommendations SET status=?, rejection_reason=?, updated_at=? WHERE id=?",
             (status, rejection_reason, _now(), fix_id),
         )
+
+
+def get_fix_recommendation(fix_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM fix_recommendations WHERE id=?", (fix_id,)).fetchone()
+        return dict(row) if row else None
 
 
 def get_fix_recommendations(business_id: str, status: Optional[str] = None) -> list[dict]:
@@ -568,6 +691,15 @@ def add_research_run(
     return rid
 
 
+def get_latest_research_run(business_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM research_runs WHERE business_id=? ORDER BY started_at DESC, rowid DESC LIMIT 1",
+            (business_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
 def update_research_run(
     *,
     run_id: str,
@@ -630,6 +762,30 @@ def add_ai_usage(
     return aid
 
 
+def get_ai_cost_for_business(business_id: str, since_iso: Optional[str] = None) -> float:
+    with connect() as conn:
+        if since_iso:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM ai_usage WHERE business_id=? AND created_at>=?",
+                (business_id, since_iso),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM ai_usage WHERE business_id=?",
+                (business_id,),
+            ).fetchone()
+        return float(row["c"] or 0.0)
+
+
+def get_ai_cost_since(since_iso: str) -> float:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM ai_usage WHERE created_at>=?",
+            (since_iso,),
+        ).fetchone()
+        return float(row["c"] or 0.0)
+
+
 # --------------------------------------------------------------------------- #
 # Outreach drafts
 # --------------------------------------------------------------------------- #
@@ -638,6 +794,13 @@ def add_outreach_draft(
     business_id: str,
     research_run_id: Optional[str] = None,
     fix_recommendation_id: Optional[str] = None,
+    recipient: Optional[str] = None,
+    recipient_source: Optional[str] = None,
+    kind: str = "initial",
+    in_reply_to: Optional[str] = None,
+    references_header: Optional[str] = None,
+    reply_to_inbound_id: Optional[str] = None,
+    attachment_path: Optional[str] = None,
     subject: str,
     body: str,
     status: str = "draft",
@@ -647,13 +810,47 @@ def add_outreach_draft(
     with transaction() as conn:
         conn.execute(
             """INSERT INTO outreach_drafts
-            (id, business_id, research_run_id, fix_recommendation_id, subject, body,
-             status, created_at, updated_at)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (oid, business_id, research_run_id, fix_recommendation_id, subject, body,
-             status, now, now),
+            (id, business_id, research_run_id, fix_recommendation_id, recipient,
+             recipient_source, kind, in_reply_to, references_header,
+             reply_to_inbound_id, attachment_path, subject, body, status,
+             created_at, updated_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (oid, business_id, research_run_id, fix_recommendation_id, recipient,
+             recipient_source, kind, in_reply_to, references_header,
+             reply_to_inbound_id, attachment_path, subject, body, status, now, now),
         )
     return oid
+
+
+def get_outreach_draft_by_id(draft_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM outreach_drafts WHERE id=?", (draft_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def get_active_outreach_draft(business_id: str, kind: str = "initial") -> Optional[dict]:
+    """Return the latest non-rejected/superseded draft for a business/kind."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM outreach_drafts WHERE business_id=? AND kind=? "
+            "AND status IN ('draft','awaiting_approval','approved','sent') "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (business_id, kind),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_outreach_draft_for_inbound(inbound_id: str) -> Optional[dict]:
+    """Return an existing reply draft for a specific inbound message (idempotency)."""
+    if not inbound_id:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM outreach_drafts WHERE reply_to_inbound_id=? "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (inbound_id,),
+        ).fetchone()
+        return dict(row) if row else None
 
 
 def update_outreach_status(
@@ -665,7 +862,8 @@ def update_outreach_status(
     sent_at: Optional[str] = None,
     provider_message_id: Optional[str] = None,
     send_status: Optional[str] = None,
-    delivery_confirmed: bool = False,
+    delivery_confirmed: Optional[bool] = None,
+    recipient: Optional[str] = None,
 ) -> None:
     fields = ["status=?", "updated_at=?"]
     values: list[Any] = [status, _now()]
@@ -681,6 +879,8 @@ def update_outreach_status(
         fields.append("send_status=?"); values.append(send_status)
     if delivery_confirmed is not None:
         fields.append("delivery_confirmed=?"); values.append(int(delivery_confirmed))
+    if recipient is not None:
+        fields.append("recipient=?"); values.append(recipient)
     values.append(outreach_id)
     with transaction() as conn:
         conn.execute(
@@ -707,6 +907,15 @@ def get_pending_approvals() -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
             "SELECT * FROM outreach_drafts WHERE status='awaiting_approval' ORDER BY created_at"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_approved_outreach_drafts() -> list[dict]:
+    """Approved drafts explicitly ready for the separate send action."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM outreach_drafts WHERE status='approved' ORDER BY created_at"
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -747,6 +956,7 @@ def update_outbound_status(
     accepted_at: Optional[str] = None,
     delivered_at: Optional[str] = None,
     error: Optional[str] = None,
+    provider_message_id: Optional[str] = None,
 ) -> None:
     fields = ["status=?"]
     values: list[Any] = [status]
@@ -756,11 +966,41 @@ def update_outbound_status(
         fields.append("delivered_at=?"); values.append(delivered_at)
     if error is not None:
         fields.append("error=?"); values.append(error)
+    if provider_message_id is not None:
+        fields.append("provider_message_id=?"); values.append(provider_message_id)
     values.append(message_id)
     with transaction() as conn:
         conn.execute(
             f"UPDATE outbound_messages SET {', '.join(fields)} WHERE id=?", values
         )
+
+
+def get_outbound_messages_for_draft(draft_id: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM outbound_messages WHERE outreach_draft_id=? ORDER BY submitted_at DESC, rowid DESC",
+            (draft_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def find_outbound_message_for_bounce(text: str) -> Optional[dict]:
+    """Best-effort match of a bounce report to a previously accepted/sent message."""
+    if not text:
+        return None
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM outbound_messages WHERE status IN ('submitted','accepted','delivered') "
+            "ORDER BY submitted_at DESC LIMIT 100"
+        ).fetchall()
+        for row in rows:
+            d = dict(row)
+            mid = d.get("provider_message_id") or ""
+            if mid and mid in text:
+                return d
+            if d.get("recipient") and d["recipient"].lower() in text.lower():
+                return d
+        return None
 
 
 # --------------------------------------------------------------------------- #
@@ -786,6 +1026,12 @@ def add_inbound_message(
 ) -> str:
     mid = _new_id("inb_")
     with transaction() as conn:
+        existing = conn.execute(
+            "SELECT id FROM inbound_messages WHERE provider_message_id=?",
+            (provider_message_id,),
+        ).fetchone()
+        if existing:
+            return existing["id"]
         conn.execute(
             """INSERT INTO inbound_messages
             (id, provider_message_id, provider_thread_id, business_id, conversation_id,
@@ -838,6 +1084,20 @@ def update_conversation_activity(conversation_id: str) -> None:
         conn.execute(
             "UPDATE conversations SET last_activity_at=? WHERE id=?", (_now(), conversation_id)
         )
+
+
+def update_conversation_status(conversation_id: str, status: str) -> None:
+    with transaction() as conn:
+        conn.execute(
+            "UPDATE conversations SET status=?, last_activity_at=? WHERE id=?",
+            (status, _now(), conversation_id),
+        )
+
+
+def get_conversation(conversation_id: str) -> Optional[dict]:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM conversations WHERE id=?", (conversation_id,)).fetchone()
+        return dict(row) if row else None
 
 
 # --------------------------------------------------------------------------- #
@@ -914,6 +1174,24 @@ def get_generated_audit(audit_id: str) -> Optional[dict]:
         return dict(row) if row else None
 
 
+def get_generated_audits_for_business(business_id: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM generated_audits WHERE business_id=? ORDER BY version DESC, created_at DESC",
+            (business_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_next_audit_version(business_id: str) -> int:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(version), 0) AS v FROM generated_audits WHERE business_id=?",
+            (business_id,),
+        ).fetchone()
+        return int(row["v"] or 0) + 1
+
+
 # --------------------------------------------------------------------------- #
 # Attachments
 # --------------------------------------------------------------------------- #
@@ -950,6 +1228,13 @@ def add_approval(
 ) -> str:
     aid = _new_id("appr_")
     with transaction() as conn:
+        existing = conn.execute(
+            "SELECT id FROM approvals WHERE entity_type=? AND entity_id=? AND status='pending' "
+            "ORDER BY requested_at DESC LIMIT 1",
+            (entity_type, entity_id),
+        ).fetchone()
+        if existing:
+            return existing["id"]
         conn.execute(
             """INSERT INTO approvals
             (id, entity_type, entity_id, status, requested_at)
@@ -971,6 +1256,51 @@ def update_approval(
             "UPDATE approvals SET status=?, decided_at=?, decided_by=?, decision_note=? WHERE id=?",
             (status, _now(), decided_by, decision_note, approval_id),
         )
+
+
+def get_approval_for_entity(
+    entity_type: str,
+    entity_id: str,
+    status: Optional[str] = None,
+) -> Optional[dict]:
+    with connect() as conn:
+        if status:
+            row = conn.execute(
+                "SELECT * FROM approvals WHERE entity_type=? AND entity_id=? AND status=? "
+                "ORDER BY requested_at DESC, rowid DESC LIMIT 1",
+                (entity_type, entity_id, status),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM approvals WHERE entity_type=? AND entity_id=? "
+                "ORDER BY requested_at DESC, rowid DESC LIMIT 1",
+                (entity_type, entity_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+
+def decide_approval_for_entity(
+    entity_type: str,
+    entity_id: str,
+    status: str,
+    *,
+    decided_by: Optional[str] = None,
+    decision_note: Optional[str] = None,
+) -> bool:
+    """Update the latest pending approval for an entity. Returns True if found."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM approvals WHERE entity_type=? AND entity_id=? AND status='pending' "
+            "ORDER BY requested_at DESC, rowid DESC LIMIT 1",
+            (entity_type, entity_id),
+        ).fetchone()
+        if not row:
+            return False
+        approval_id = row["id"]
+    update_approval(
+        approval_id, status, decided_by=decided_by, decision_note=decision_note
+    )
+    return True
 
 
 # --------------------------------------------------------------------------- #
@@ -1003,6 +1333,32 @@ def complete_automation_run(
             "UPDATE automation_runs SET status='completed', ended_at=?, outcome=?, error=?, summary=? WHERE id=?",
             (_now(), outcome, error, summary, id),
         )
+
+
+def mark_interrupted_automation_runs() -> int:
+    """Mark prior runs left in 'started' state as failed/interrupted (crash recovery)."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT id FROM automation_runs WHERE status='started'"
+        ).fetchall()
+        if not rows:
+            return 0
+        conn.execute(
+            "UPDATE automation_runs SET status='completed', ended_at=?, outcome='failure', "
+            "error=COALESCE(error, 'Interrupted before completion (recovered after restart)') "
+            "WHERE status='started'",
+            (_now(),),
+        )
+        return len(rows)
+
+
+def get_automation_runs(limit: int = 10) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM automation_runs ORDER BY started_at DESC, rowid DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # --------------------------------------------------------------------------- #
@@ -1090,13 +1446,37 @@ def update_inbound_classification(
 
 
 def get_business_by_sender(sender_email: str) -> Optional[str]:
-    """Match an inbound sender to a business via outbound message recipients."""
+    """Match an inbound sender to a business via outbound recipient, draft, or contact."""
+    from email.utils import parseaddr
+
+    email_addr = parseaddr(sender_email or "")[1].lower() or (sender_email or "").strip().lower()
+    if not email_addr:
+        return None
     with connect() as conn:
         row = conn.execute(
             "SELECT DISTINCT od.business_id FROM outbound_messages om "
             "JOIN outreach_drafts od ON od.id = om.outreach_draft_id "
-            "WHERE lower(om.recipient)=lower(?) LIMIT 1",
-            (sender_email,),
+            "WHERE lower(om.recipient)=? LIMIT 1",
+            (email_addr,),
+        ).fetchone()
+        if row:
+            return row["business_id"]
+        row = conn.execute(
+            "SELECT business_id FROM outreach_drafts WHERE lower(recipient)=? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (email_addr,),
+        ).fetchone()
+        if row:
+            return row["business_id"]
+        row = conn.execute(
+            "SELECT business_id FROM contacts WHERE channel='email' AND lower(value)=? LIMIT 1",
+            (email_addr,),
+        ).fetchone()
+        if row:
+            return row["business_id"]
+        row = conn.execute(
+            "SELECT id AS business_id FROM businesses WHERE lower(contact_channel)=? LIMIT 1",
+            (email_addr,),
         ).fetchone()
         return row["business_id"] if row else None
 
@@ -1109,12 +1489,41 @@ def link_inbound_to_conversation(inbound_id: str, conversation_id: str) -> None:
         )
 
 
-def get_outreach_draft(business_id: str, status: str = "sent") -> Optional[dict]:
+def link_inbound_to_business(
+    inbound_id: str,
+    *,
+    business_id: Optional[str] = None,
+    conversation_id: Optional[str] = None,
+) -> None:
+    fields = []
+    values: list[Any] = []
+    if business_id is not None:
+        fields.append("business_id=?")
+        values.append(business_id)
+    if conversation_id is not None:
+        fields.append("conversation_id=?")
+        values.append(conversation_id)
+    if not fields:
+        return
+    values.append(inbound_id)
+    with transaction() as conn:
+        conn.execute(
+            f"UPDATE inbound_messages SET {', '.join(fields)} WHERE id=?", values
+        )
+
+
+def get_outreach_draft(business_id: str, status: Optional[str] = "sent") -> Optional[dict]:
     with connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM outreach_drafts WHERE business_id=? AND status=? ORDER BY created_at DESC LIMIT 1",
-            (business_id, status),
-        ).fetchone()
+        if status:
+            row = conn.execute(
+                "SELECT * FROM outreach_drafts WHERE business_id=? AND status=? ORDER BY created_at DESC LIMIT 1",
+                (business_id, status),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM outreach_drafts WHERE business_id=? ORDER BY created_at DESC LIMIT 1",
+                (business_id,),
+            ).fetchone()
         return dict(row) if row else None
 
 
@@ -1159,7 +1568,8 @@ def get_dashboard_counts() -> dict[str, int]:
             "businesses_total": count("businesses"),
             "businesses_qualified": count("businesses", "WHERE status='qualified'"),
             "businesses_rejected": count("businesses", "WHERE status='rejected'"),
-            "businesses_researched": count("businesses", "WHERE status='researched'"),
+            "businesses_researched": count("businesses", "WHERE status IN ('researched','audited')"),
+            "businesses_audited": count("businesses", "WHERE status='audited'"),
             "pages_inspected": count("pages"),
             "evidence_items": count("evidence"),
             "candidate_issues": count("candidate_issues"),
@@ -1170,9 +1580,55 @@ def get_dashboard_counts() -> dict[str, int]:
             "outreach_drafts": count("outreach_drafts", "WHERE status='draft'"),
             "outreach_awaiting_approval": count("outreach_drafts", "WHERE status='awaiting_approval'"),
             "outreach_approved": count("outreach_drafts", "WHERE status='approved'"),
+            "outreach_sent": count("outreach_drafts", "WHERE status='sent'"),
+            "messages_submitted": count("outbound_messages", "WHERE status='submitted'"),
+            "messages_accepted": count("outbound_messages", "WHERE status='accepted'"),
+            "messages_delivered": count("outbound_messages", "WHERE status='delivered'"),
+            "messages_bounced": count("outbound_messages", "WHERE status='bounced'"),
+            "messages_failed": count("outbound_messages", "WHERE status='failed'"),
+            # messages_sent means accepted OR delivered (provider-confirmed handoff; not guaranteed delivery)
             "messages_sent": count("outbound_messages", "WHERE status IN ('accepted','delivered')"),
             "replies_received": count("inbound_messages"),
             "conversations_open": count("conversations", "WHERE status='open'"),
             "pdfs_generated": count("generated_audits"),
+            "pdfs_qa_passed": count("generated_audits", "WHERE status IN ('qa_passed','awaiting_approval','approved','delivered')"),
             "do_not_contact": count("do_not_contact"),
+        }
+
+
+def get_portfolio_metrics() -> dict[str, int]:
+    """Return aggregate public-safe metrics directly grounded in stored evidence."""
+    with connect() as conn:
+        def scalar(sql: str, params=()) -> int:
+            row = conn.execute(sql, params).fetchone()
+            return int(row[0] or 0)
+
+        positive = ("interested", "more_info", "request_pdf", "question", "discuss_fix")
+        placeholders = ",".join("?" for _ in positive)
+        return {
+            "audits_completed": scalar(
+                "SELECT COUNT(DISTINCT business_id) FROM generated_audits "
+                "WHERE status IN ('qa_passed','awaiting_approval','approved','delivered')"
+            ),
+            "businesses_contacted": scalar(
+                "SELECT COUNT(DISTINCT od.business_id) FROM outbound_messages om "
+                "JOIN outreach_drafts od ON od.id=om.outreach_draft_id "
+                "WHERE om.status IN ('accepted','delivered')"
+            ),
+            "messages_delivered": scalar(
+                "SELECT COUNT(*) FROM outbound_messages WHERE status='delivered' AND delivered_at IS NOT NULL"
+            ),
+            "replies_received": scalar("SELECT COUNT(*) FROM inbound_messages"),
+            "businesses_interested": scalar(
+                f"SELECT COUNT(DISTINCT business_id) FROM inbound_messages "
+                f"WHERE business_id IS NOT NULL AND classification IN ({placeholders})",
+                positive,
+            ),
+            "audits_requested": scalar(
+                "SELECT COUNT(*) FROM inbound_messages WHERE classification='request_pdf'"
+            ),
+            "verified_implementations": 0,
+            "measured_outcomes": 0,
+            "businesses_rejected": scalar("SELECT COUNT(*) FROM businesses WHERE status='rejected'"),
+            "do_not_contact": scalar("SELECT COUNT(*) FROM do_not_contact"),
         }

@@ -1,11 +1,11 @@
 """Public portfolio report generation (review-required, never auto-publish).
 
 Builds a preview of the public portfolio report from verified database metrics.
-Only anonymised / public information is included. No private contact details,
-correspondence, or identifiable business data are ever exposed.
+Only aggregated / public-safe information is included. No private contact
+details, correspondence, or identifiable business data are ever exposed.
 
-The generator produces a preview file and a diff against the current
-index.html. Publishing (overwriting index.html / audit-report.pdf) is a
+The generator produces a preview file under private/ and a diff against the
+current index.html. Publishing (overwriting index.html / audit-report.pdf) is a
 deliberate, manual review step — this module never publishes automatically.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import CONFIG
-from .repositories import get_dashboard_counts, get_businesses_by_status
+from .repositories import get_portfolio_metrics
 
 
 def _escape(text: str) -> str:
@@ -25,22 +25,8 @@ def _escape(text: str) -> str:
 
 
 def portfolio_metrics() -> dict:
-    """Return verified, public-safe portfolio metrics from the database."""
-    counts = get_dashboard_counts()
-    # Only count businesses that were actually contacted (have an approved/sent outreach)
-    contacted = len(get_businesses_by_status("contacted"))
-    return {
-        "audits_completed": counts.get("fixes_approved", 0),
-        "businesses_contacted": contacted,  # only if actually confirmed
-        "messages_delivered": counts.get("messages_sent", 0),
-        "replies_received": counts.get("replies_received", 0),
-        "businesses_interested": counts.get("outreach_approved", 0),
-        "audits_requested": counts.get("pdfs_generated", 0),
-        "verified_implementations": 0,  # never invent; require evidence
-        "measured_outcomes": 0,         # never invent; require evidence
-        "businesses_rejected": counts.get("businesses_rejected", 0),
-        "do_not_contact": counts.get("do_not_contact", 0),
-    }
+    """Return verified, public-safe portfolio metrics from stored evidence."""
+    return get_portfolio_metrics()
 
 
 def generate_portfolio_preview() -> Path:
@@ -73,12 +59,12 @@ def generate_portfolio_preview() -> Path:
   <h2>Verified metrics</h2>
   <table>
     <tr><th>Metric</th><th>Value</th><th>Basis</th></tr>
-    <tr><td class="metric">Audits completed</td><td class="metric">{m['audits_completed']}</td><td>Approved fix recommendations in database</td></tr>
-    <tr><td class="metric">Businesses contacted</td><td class="metric">{m['businesses_contacted']}</td><td>Outreach messages actually sent (provider-confirmed)</td></tr>
-    <tr><td class="metric">Messages delivered</td><td class="metric">{m['messages_delivered']}</td><td>Provider delivery evidence</td></tr>
+    <tr><td class="metric">Audits completed</td><td class="metric">{m['audits_completed']}</td><td>Business-specific audit PDFs that passed automated QA</td></tr>
+    <tr><td class="metric">Businesses contacted</td><td class="metric">{m['businesses_contacted']}</td><td>Distinct businesses with provider-accepted outreach (delivery not confirmed)</td></tr>
+    <tr><td class="metric">Messages delivered</td><td class="metric">{m['messages_delivered']}</td><td>Only messages with explicit provider delivery evidence</td></tr>
     <tr><td class="metric">Replies received</td><td class="metric">{m['replies_received']}</td><td>Inbound messages synchronised</td></tr>
-    <tr><td class="metric">Businesses interested</td><td class="metric">{m['businesses_interested']}</td><td>Approved outreach / positive replies</td></tr>
-    <tr><td class="metric">Audit PDFs requested</td><td class="metric">{m['audits_requested']}</td><td>Generated business-specific audit PDFs</td></tr>
+    <tr><td class="metric">Businesses interested</td><td class="metric">{m['businesses_interested']}</td><td>Positive classified inbound replies</td></tr>
+    <tr><td class="metric">Audit PDFs requested</td><td class="metric">{m['audits_requested']}</td><td>Inbound messages classified as requesting the audit PDF</td></tr>
     <tr><td class="metric">Verified implementations</td><td class="metric">{m['verified_implementations']}</td><td>None claimed without evidence</td></tr>
     <tr><td class="metric">Measured outcomes</td><td class="metric">{m['measured_outcomes']}</td><td>None claimed without evidence</td></tr>
     <tr><td class="metric">Businesses rejected</td><td class="metric">{m['businesses_rejected']}</td><td>Prospects declined during qualification</td></tr>
@@ -88,18 +74,20 @@ def generate_portfolio_preview() -> Path:
   <div class="note">
     <strong>Privacy:</strong> This report contains only aggregated, verified metrics from the private database.
     No business names, contact details, correspondence, or identifiable information are published here.
-    Individual business correspondence is never published.
+    Individual business correspondence is never published. "Provider-accepted" means the email provider
+    accepted the message for delivery; delivery is not claimed unless a provider delivery record exists.
   </div>
 </body>
 </html>
 """
+    CONFIG.private_dir.mkdir(parents=True, exist_ok=True)
     preview_path = CONFIG.private_dir / "portfolio-preview.html"
     preview_path.write_text(html_content)
     return preview_path
 
 
 def portfolio_diff() -> str:
-    """Return a unified diff between the current index.html and the generated preview.
+    """Return a unified diff between the current index.html and the preview.
 
     Empty string means they are consistent.
     """
@@ -117,15 +105,33 @@ def portfolio_diff() -> str:
 
 
 def snapshot_current() -> Path:
-    """Keep a snapshot of the current published portfolio before any change."""
-    CONFIG.backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    """Keep a snapshot of the current published portfolio before any change.
+
+    Copies whichever of ``index.html`` / ``audit-report.pdf`` currently exist
+    into non-overwriting snapshot files under the backup directory. Raises
+    FileNotFoundError when neither source file exists rather than returning a
+    path that was never written.
+    """
     src = CONFIG.repo_root / "index.html"
-    dst = CONFIG.backup_dir / f"index.html.{stamp}.snapshot"
+    pdf_src = CONFIG.repo_root / "audit-report.pdf"
+    if not src.exists() and not pdf_src.exists():
+        raise FileNotFoundError(
+            "No portfolio files exist to snapshot (index.html / audit-report.pdf)"
+        )
+    CONFIG.backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    counter = 0
+    while True:
+        suffix = "" if counter == 0 else f"-{counter}"
+        dst = CONFIG.backup_dir / f"index.html.{stamp}{suffix}.snapshot"
+        dst2 = CONFIG.backup_dir / f"audit-report.pdf.{stamp}{suffix}.snapshot"
+        index_free = (not src.exists()) or (not dst.exists())
+        pdf_free = (not pdf_src.exists()) or (not dst2.exists())
+        if index_free and pdf_free:
+            break
+        counter += 1
     if src.exists():
         shutil.copy2(src, dst)
-    pdf_src = CONFIG.repo_root / "audit-report.pdf"
-    dst2 = CONFIG.backup_dir / f"audit-report.pdf.{stamp}.snapshot"
     if pdf_src.exists():
         shutil.copy2(pdf_src, dst2)
-    return dst
+    return dst if src.exists() else dst2

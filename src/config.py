@@ -42,6 +42,13 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
 def _env_bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).lower() in ("1", "true", "yes", "on")
 
@@ -90,34 +97,45 @@ class AppConfig:
     discovery_industries: List[str] = field(
         default_factory=lambda: [s.strip() for s in _env("AUDIT_INDUSTRIES", "bakery,florist,bookshop,cafe,bike shop,pet grooming").split(",") if s.strip()]
     )
+    # Explicit, operator-configured directory/association sources (JSON list).
+    # No placeholder sources are ever generated automatically.
+    discovery_sources_json: str = _env("AUDIT_DISCOVERY_SOURCES", "")
+    discovery_web_search_enabled: bool = _env_bool("AUDIT_DISCOVERY_WEB_SEARCH", True)
+    discovery_offline: bool = _env_bool("AUDIT_DISCOVERY_OFFLINE", False)
     max_new_prospects_per_run: int = _env_int("AUDIT_MAX_NEW_PROSPECTS", 10)
     crawl_limit: int = _env_int("AUDIT_CRAWL_LIMIT", 25)
     crawl_depth: int = _env_int("AUDIT_CRAWL_DEPTH", 3)
     request_timeout_seconds: int = _env_int("AUDIT_REQUEST_TIMEOUT", 20)
-    request_delay_seconds: float = _env_int("AUDIT_REQUEST_DELAY", 1)
-    user_agent: str = _env("AUDIT_USER_AGENT", "SmallBusinessAudit/1.0 (contact: enzputim@gmail.com)")
+    request_delay_seconds: float = _env_float("AUDIT_REQUEST_DELAY", 1.0)
+    user_agent: str = _env("AUDIT_USER_AGENT", "SmallBusinessAudit/1.0")
     respect_robots_txt: bool = _env_bool("AUDIT_RESPECT_ROBOTS", True)
+    allow_private_network: bool = _env_bool("AUDIT_ALLOW_PRIVATE_NETWORK", False)
 
     # --- AI provider ---
     ai_provider: str = _env("AUDIT_AI_PROVIDER", "opencode")  # opencode | openrouter | mock
-    ai_primary_model: str = _env("AUDIT_AI_PRIMARY_MODEL", "google/gemini-2.5-flash-lite")
-    ai_fix_model: str = _env("AUDIT_AI_FIX_MODEL", "google/gemini-2.5-flash-lite")
-    ai_reviewer_model: str = _env("AUDIT_AI_REVIEWER_MODEL", "google/gemini-2.5-flash-lite")
-    ai_fallback_model: str = _env("AUDIT_AI_FALLBACK_MODEL", "google/gemini-2.5-flash-lite")
-    ai_temperature: float = float(_env("AUDIT_AI_TEMPERATURE", "0.3"))
+    ai_primary_model: str = _env("AUDIT_AI_PRIMARY_MODEL", "opencode/gemini-3.5-flash")
+    ai_fix_model: str = _env("AUDIT_AI_FIX_MODEL", "")
+    ai_reviewer_model: str = _env("AUDIT_AI_REVIEWER_MODEL", "")
+    ai_fallback_model: str = _env("AUDIT_AI_FALLBACK_MODEL", "")
+    ai_temperature: float = _env_float("AUDIT_AI_TEMPERATURE", 0.3)
     ai_max_tokens: int = _env_int("AUDIT_AI_MAX_TOKENS", 1500)
     ai_timeout_seconds: int = _env_int("AUDIT_AI_TIMEOUT", 60)
     ai_max_retries: int = _env_int("AUDIT_AI_MAX_RETRIES", 3)
-    ai_max_cost_per_business: float = float(_env("AUDIT_AI_MAX_COST_PER_BUSINESS", "0.10"))
-    ai_max_daily_budget: float = float(_env("AUDIT_AI_MAX_DAILY_BUDGET", "2.00"))
+    ai_retry_backoff_seconds: float = _env_float("AUDIT_AI_RETRY_BACKOFF", 1.0)
+    ai_max_cost_per_business: float = _env_float("AUDIT_AI_MAX_COST_PER_BUSINESS", 0.10)
+    ai_max_daily_budget: float = _env_float("AUDIT_AI_MAX_DAILY_BUDGET", 2.00)
+    ai_cost_per_1k_input: float = _env_float("AUDIT_AI_COST_PER_1K_INPUT", 0.0001)
+    ai_cost_per_1k_output: float = _env_float("AUDIT_AI_COST_PER_1K_OUTPUT", 0.0004)
     openrouter_api_key: str = _env("AUDIT_OPENROUTER_API_KEY", "")
-    openrouter_base_url: str = _env("AUDIT_OPENROUTER_BASE_URL", "https://api.openrouter.ai/v1")
+    openrouter_base_url: str = _env("AUDIT_OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 
     # --- OpenCode service (AI provider via local OpenCode service) ---
     opencode_base_url: str = _env("AUDIT_OPENCODE_BASE_URL", "http://127.0.0.1:49374")
+    opencode_password: str = _env("AUDIT_OPENCODE_PASSWORD", "")
+    opencode_model_provider: str = _env("AUDIT_OPENCODE_MODEL_PROVIDER", "opencode")
 
     # --- email ---
-    email_provider: str = _env("AUDIT_EMAIL_PROVIDER", "mcp")  # mcp | smtp | mock | none
+    email_provider: str = _env("AUDIT_EMAIL_PROVIDER", "none")  # imap_smtp | mock | none
     email_imap_host: str = _env("AUDIT_EMAIL_IMAP_HOST", "imap.gmail.com")
     email_imap_port: int = _env_int("AUDIT_EMAIL_IMAP_PORT", 993)
     email_smtp_host: str = _env("AUDIT_EMAIL_SMTP_HOST", "")
@@ -125,18 +143,26 @@ class AppConfig:
     email_address: str = _env("AUDIT_EMAIL_ADDRESS", "")
     email_name: str = _env("AUDIT_EMAIL_NAME", "")
     email_send_enabled: bool = _env_bool("AUDIT_EMAIL_SEND_ENABLED", False)
-    email_mcp_socket: str = _env("AUDIT_EMAIL_MCP_SOCKET", "")  # path if using MCP stdio
+    email_mcp_socket: str = _env("AUDIT_EMAIL_MCP_SOCKET", "")  # legacy unused
 
     # --- automation ---
     automation_enabled: bool = _env_bool("AUDIT_AUTOMATION_ENABLED", True)
-    automation_scheduler: str = _env("AUDIT_AUTOMATION_SCHEDULER", "opencode")  # opencode | cron | none
+    automation_scheduler: str = _env("AUDIT_AUTOMATION_SCHEDULER", "cron")  # cron | opencode | none
     automation_cron: str = _env("AUDIT_AUTOMATION_CRON", "0 9 * * *")
     automation_timezone: str = _env("AUDIT_AUTOMATION_TZ", "Europe/London")
     automation_max_concurrent: int = _env_int("AUDIT_AUTOMATION_MAX_CONCURRENT", 1)
 
+    # --- dashboard ---
+    dashboard_host: str = _env("AUDIT_DASHBOARD_HOST", "127.0.0.1")
+    dashboard_port: int = _env_int("AUDIT_DASHBOARD_PORT", 5000)
+    dashboard_token: str = _env("AUDIT_DASHBOARD_TOKEN", "")
+
     # --- outreach ---
     max_outreach_per_day: int = _env_int("AUDIT_MAX_OUTREACH_PER_DAY", 5)
     outreach_subject_prefix: str = _env("AUDIT_OUTREACH_SUBJECT_PREFIX", "")
+
+    # --- PDF ---
+    pdf_revalidate_before_generate: bool = _env_bool("AUDIT_PDF_REVALIDATE", True)
 
     # --- portfolio ---
     portfolio_public_url: str = _env("AUDIT_PORTFOLIO_URL", "https://enzputim.github.io/small-business-audit/")
