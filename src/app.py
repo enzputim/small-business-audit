@@ -1,0 +1,246 @@
+"""Small-business audit application — command-line entry point.
+
+Usage:
+  python -m src.app init-db              # initialise SQLite DB + schema
+  python -m src.app run-daily            # execute the full daily routine
+  python -m src.app dashboard            # show current state / metrics
+  python -m src.app discover             # discover candidate businesses
+  python -m src.app qualify              # qualify new businesses
+  python -m src.app research <business_id>        # crawl a business website
+  python -m src.app qc <business_id>              # run multi-stage quality control
+  python -m src.app outreach <business_id> <fix_id>  # draft an outreach email
+  python -m src.app pdf <business_id>             # generate a business-specific audit PDF
+  python -m src.app sync-inbox           # synchronise and classify incoming replies
+  python -m src.app schedule             # configure daily automation
+  python -m src.app backup               # create a timestamped DB backup
+  python -m src.app restore <path>       # restore DB from a backup
+  python -m src.app portfolio            # generate verified portfolio preview
+  python -m src.app snapshot             # snapshot current published portfolio
+  python -m src.app web                  # start local dashboard UI (http://127.0.0.1:5000)
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Optional
+
+from .config import CONFIG
+from .db import init_db
+from .discovery import discover, ingest_candidates
+from .qualification import qualify_all
+from .research import BrowserRenderer, research_business
+from .quality_control import QualityControl
+from .outreach import draft_outreach, list_awaiting_approval, count_sent_today
+from .conversations import sync_inbox
+from .pdf import generate_audit_pdf, qa_pdf
+from .automation import AutomationScheduler, schedule_via_opencode, schedule_via_cron
+from .backup import backup, list_backups, restore
+from .portfolio import portfolio_metrics, generate_portfolio_preview, portfolio_diff, snapshot_current
+from .dashboard_web import run as run_web
+from .repositories import (
+    get_business,
+    get_fix_recommendations,
+    get_outreach_draft,
+    get_dashboard_counts,
+    get_businesses_by_status,
+    get_pending_approvals,
+    list_businesses,
+)
+
+
+def cmd_init_db() -> None:
+    version = init_db()
+    print(f"Database initialised (schema v{version}) at {CONFIG.db_path}")
+
+
+def cmd_run_daily() -> None:
+    scheduler = AutomationScheduler()
+    result = scheduler.run_daily(trigger="manual")
+    print(json_safe(result))
+
+
+def cmd_discover() -> None:
+    candidates = discover()
+    created = ingest_candidates(candidates)
+    print(f"Discovered {len(candidates)} candidates; created {len(created)} new business records")
+
+
+def cmd_qualify() -> None:
+    results = qualify_all()
+    accepted = sum(1 for r in results if r.accepted)
+    print(f"Qualified {accepted}/{len(results)} businesses")
+
+
+def cmd_research(business_id: str) -> None:
+    biz = get_business(business_id)
+    if not biz:
+        print(f"Unknown business {business_id}")
+        return
+    research = research_business(business_id, biz["website"], browser=BrowserRenderer())
+    print(f"Inspected {research.pages_inspected} pages. {research.summary}")
+
+
+def cmd_qc(business_id: str) -> None:
+    qc = QualityControl(business_id)
+    biz = get_business(business_id)
+    result = qc.run_full_pipeline(biz["website"])
+    print(f"QC for {biz['name']}: {result['pages_inspected']} pages, "
+          f"{result['candidate_issues']} candidate issues, "
+          f"{result['fixes_drafted']} fixes drafted, "
+          f"{result['fixes_approved']} approved")
+    if result["errors"]:
+        print("Errors:", result["errors"])
+
+
+def cmd_outreach(business_id: str, fix_id: str) -> None:
+    biz = get_business(business_id)
+    fixes = get_fix_recommendations(business_id)
+    if not any(f["id"] == fix_id for f in fixes):
+        print(f"Fix {fix_id} not found")
+        return
+    if get_outreach_draft(business_id, status="sent"):
+        print("Outreach draft already exists for this business")
+        return
+    draft = draft_outreach(business_id=business_id, fix_id=fix_id)
+    print(f"Drafted outreach for {biz['name']}: {draft.subject}")
+    print(draft.body[:400])
+
+
+def cmd_pdf(business_id: str) -> None:
+    biz = get_business(business_id)
+    result = generate_audit_pdf(business_id=business_id)
+    qa = qa_pdf(result["audit_id"])
+    print(f"Generated audit PDF: {result['filename']}")
+    print(f"QA: {'PASS' if qa.get('ok') else 'FAIL'}")
+    for c in qa.get("checks", []):
+        print(f"  {c['name']}: {'OK' if c.get('ok') else 'FAIL'} {c.get('value','')}")
+
+
+def cmd_sync_inbox() -> None:
+    result = sync_inbox()
+    print(f"Synced {result.get('synced', 0)} messages")
+    for c in result.get("classified", []):
+        print(f"  {c['sender']}: {c['classification']} ({c['confidence']})")
+
+
+def cmd_dashboard() -> None:
+    counts = get_dashboard_counts()
+    print("=== Small-Business Audit Dashboard ===")
+    for key, value in counts.items():
+        print(f"  {key}: {value}")
+    print(f"\nPending outreach approvals: {len(list_awaiting_approval())}")
+    print(f"Messages sent today: {count_sent_today()}")
+
+
+def cmd_schedule() -> None:
+    if CONFIG.automation_scheduler == "opencode":
+        result = schedule_via_opencode()
+        print(f"OpenCode automation: {result}")
+    else:
+        print("Cron fallback line:")
+        print(schedule_via_cron())
+
+
+def cmd_backup() -> None:
+    path = backup()
+    print(f"Backup created: {path}")
+
+
+def cmd_restore(backup_path: str) -> None:
+    restore(Path(backup_path))
+    print(f"Restored from: {backup_path}")
+
+
+def cmd_portfolio() -> None:
+    m = portfolio_metrics()
+    print("Verified portfolio metrics:")
+    for k, v in m.items():
+        print(f"  {k}: {v}")
+    preview = generate_portfolio_preview()
+    print(f"Preview written to: {preview}")
+    diff = portfolio_diff()
+    if diff:
+        print("\n--- Diff vs current index.html (review before publishing) ---")
+        print(diff[:4000])
+    else:
+        print("\nPreview is consistent with current index.html.")
+
+
+def cmd_snapshot() -> None:
+    path = snapshot_current()
+    print(f"Portfolio snapshot saved: {path}")
+
+
+def cmd_web() -> None:
+    """Start the local web dashboard (control panel)."""
+    print("Starting dashboard at http://127.0.0.1:5000")
+    print("Open that URL in your browser. Press Ctrl+C to stop.")
+    run_web()
+
+
+def json_safe(obj) -> str:
+    import json
+    return json.dumps(obj, indent=2, default=str)
+
+
+def main(argv: Optional[list] = None) -> int:
+    argv = argv if argv is not None else sys.argv[1:]
+    if not argv:
+        print(__doc__)
+        return 1
+    command = argv[0]
+    args = argv[1:]
+    try:
+        if command == "init-db":
+            cmd_init_db()
+        elif command == "run-daily":
+            cmd_run_daily()
+        elif command == "discover":
+            cmd_discover()
+        elif command == "qualify":
+            cmd_qualify()
+        elif command == "research":
+            if not args:
+                print("Usage: research <business_id>"); return 1
+            cmd_research(args[0])
+        elif command == "qc":
+            if not args:
+                print("Usage: qc <business_id>"); return 1
+            cmd_qc(args[0])
+        elif command == "outreach":
+            if len(args) < 2:
+                print("Usage: outreach <business_id> <fix_id>"); return 1
+            cmd_outreach(args[0], args[1])
+        elif command == "pdf":
+            if not args:
+                print("Usage: pdf <business_id>"); return 1
+            cmd_pdf(args[0])
+        elif command == "sync-inbox":
+            cmd_sync_inbox()
+        elif command == "dashboard":
+            cmd_dashboard()
+        elif command == "schedule":
+            cmd_schedule()
+        elif command == "backup":
+            cmd_backup()
+        elif command == "restore":
+            if not args:
+                print("Usage: restore <backup_path>"); return 1
+            cmd_restore(args[0])
+        elif command == "portfolio":
+            cmd_portfolio()
+        elif command == "snapshot":
+            cmd_snapshot()
+        elif command == "web":
+            cmd_web()
+        else:
+            print(f"Unknown command: {command}")
+            return 1
+    except Exception as exc:  # pragma: no cover - top-level safety
+        print(f"ERROR: {exc}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

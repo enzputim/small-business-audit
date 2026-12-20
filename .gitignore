@@ -1,5 +1,38 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
 *.env
-.DS_Store
+.venv/
 venv/
+.env
+.python-version
+
+# macOS
+.DS_Store
+
+# Private operational data — never commit contact details, correspondence, tokens, or DB
+private/
+data/*.csv
+data/*.yml
+data/*.json
+data/*.db
+data/responses.csv
+emails/*.eml
+pdfs/*.pdf
+logs/*.md
+
+# Local IDE
+.idea/
+.vscode/
+
+# Superseded legacy implementation (replaced by src/)
+agents/
+scripts/
+# Keep the startup script
+!scripts/start-audit.sh
+
+# Historical test/sample data and logs (kept on disk, not tracked)
+data/
+emails/
+logs/

@@ -1,12 +1,12 @@
-name: Daily Audit Workflow
+name: Scheduled test run (repository maintenance)
 
 on:
   schedule:
-    - cron: '0 9 * * *'  # every day at 09:00 UTC
+    - cron: '0 9 * * *'  # daily 09:00 UTC — runs the test suite as a safety check
   workflow_dispatch:
 
 jobs:
-  run:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -15,10 +15,10 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
 
       - name: Install dependencies
-        run: pip install pyyaml
+        run: pip install pytest
 
-      - name: Run daily workflow
-        run: ./scripts/run_daily.sh
+      - name: Run test suite
+        run: python -m pytest tests/ -q
