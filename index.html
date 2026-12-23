@@ -94,7 +94,7 @@
   /* SCREEN: show the report as centred A4 pages, the same way it prints */
   @media screen {
     html { background: #e6e8ec; }
-    body { margin: 0; padding: 12mm 0; background: #e6e8ec; }
+    body { margin: 0; padding: 16mm 0; background: #e6e8ec; }
     body > section {
       width: 210mm;
       min-height: 297mm;
@@ -102,12 +102,58 @@
       padding: 16mm 15mm;
       background: #ffffff;
       box-shadow: 0 3px 16px rgba(15, 27, 45, 0.16);
+      position: relative;
     }
     body > section.cover {
       padding: 26mm 20mm 18mm 20mm;
       box-shadow: 0 3px 20px rgba(15, 27, 45, 0.28);
     }
     body > section > :first-child { margin-top: 0; }
+
+    /* Add footer to each section to match PDF @page footer */
+    body > section::after {
+      content: "";
+      display: block;
+      position: absolute;
+      bottom: 16mm;
+      left: 15mm;
+      right: 15mm;
+      height: 10mm;
+      border-top: 0.6pt solid #34455e;
+      padding-top: 4mm;
+      font-family: "DejaVu Sans", sans-serif; font-size: 7pt; line-height: 1.55; color: #95a3b8;
+    }
+    body > section:nth-of-type(1)::after {
+      content: "Small-Business Website Audit Report · Enzo · enzputim@gmail.com";
+    }
+    body > section:not(:nth-of-type(1))::after {
+      content: "Small-Business Website Audit Report · Enzo · enzputim@gmail.com";
+    }
+    /* Page counter simulation */
+    body > section::before {
+      content: counter(section) " of 7";
+      position: absolute;
+      bottom: 16mm;
+      right: 15mm;
+      font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #14213d; font-weight: bold;
+    }
+    body { counter-reset: section; }
+    body > section { counter-increment: section; }
+
+    /* Hide cover footer */
+    body > section.cover::after,
+    body > section.cover::before { display: none; }
+
+    /* Fix left accent bar on cover */
+    .cover::before {
+      content: "";
+      position: absolute;
+      left: -15mm;
+      top: 0;
+      width: 4mm;
+      height: 100%;
+      background: #d9a441;
+    }
   }
 
   @media screen and (max-width: 840px) {
@@ -125,7 +171,9 @@
       min-height: 0;
       padding: 16mm 10mm 12mm 10mm;
     }
-    body > section.cover .footer { position: static; margin-top: 12mm; }
+    body > section.cover::before { display: none; }
+    body > section::after,
+    body > section::before { display: none; }
     .cover .stats { flex-direction: column; gap: 4mm; }
     th, td { padding: 1.5mm 1.2mm; }
   }
