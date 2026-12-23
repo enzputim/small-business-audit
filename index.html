@@ -3,72 +3,196 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1b2d">
-  <title>Small-Business Website Audit Report</title>
+  <meta name="theme-color" content="#142238">
+  <meta name="description" content="A portfolio of structured website audits for independent small businesses, with evidence-led findings and practical recommendations.">
+  <title>Small-Business Website Audit Portfolio</title>
   <style>
+    :root {
+      color-scheme: light;
+      --ink: #17263d;
+      --muted: #667085;
+      --paper: #f7f5ef;
+      --white: #fffefa;
+      --gold: #c5963d;
+      --line: #e7e1d5;
+      --navy: #142238;
+      --max: 1080px;
+    }
     * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; }
+    html { scroll-behavior: smooth; }
     body {
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      background: #e6e8ec;
-      color: #14213d;
-      font-family: Arial, sans-serif;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
-    .toolbar {
-      flex: 0 0 auto;
-      min-height: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 16px;
-      background: #0f1b2d;
-      color: #f4efe4;
+    a { color: inherit; }
+    .wrap { width: min(var(--max), calc(100% - 48px)); margin: 0 auto; }
+    .topbar { border-bottom: 1px solid rgba(255,255,255,.13); background: var(--navy); color: #f8f5ed; }
+    .topbar-inner { min-height: 68px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
+    .brand { font-size: .9rem; font-weight: 750; letter-spacing: .02em; }
+    .nav { display:flex; gap:24px; align-items:center; font-size:.85rem; }
+    .nav a { color:#d7deea; text-decoration:none; }
+    .nav a:hover { color:#fff; }
+    .hero { background: var(--navy); color:#f8f5ed; padding: clamp(58px, 9vw, 108px) 0 76px; }
+    .eyebrow { display:flex; align-items:center; gap:12px; color:#e0b45f; font-size:.73rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+    .eyebrow:before { content:""; width:32px; height:2px; background:var(--gold); }
+    h1 { max-width:800px; margin:24px 0 20px; font-family: Georgia, "Times New Roman", serif; font-size:clamp(2.65rem, 7vw, 5.6rem); font-weight:500; line-height:.99; letter-spacing:-.045em; }
+    .hero-copy { max-width:660px; color:#cbd4e1; font-size:clamp(1rem, 2vw, 1.16rem); line-height:1.75; }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
+    .button { display:inline-flex; min-height:48px; align-items:center; justify-content:center; padding:0 19px; border-radius:5px; font-size:.9rem; font-weight:750; text-decoration:none; transition:transform .15s ease, background .15s ease; }
+    .button:hover { transform:translateY(-2px); }
+    .button.primary { background:#e1b35d; color:#17263d; }
+    .button.secondary { border:1px solid #637087; color:#f8f5ed; }
+    .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:1px; margin-top:64px; max-width:760px; background:#3a4658; border:1px solid #3a4658; }
+    .stat { padding:20px 22px; background:var(--navy); }
+    .stat strong { display:block; font-size:2rem; line-height:1.1; color:#fff; letter-spacing:-.04em; }
+    .stat span { display:block; margin-top:7px; color:#b9c4d3; font-size:.78rem; }
+    main { padding:74px 0 88px; }
+    .section-head { display:flex; justify-content:space-between; align-items:end; gap:28px; margin-bottom:28px; }
+    .kicker { color:#9a6d20; font-size:.72rem; font-weight:850; letter-spacing:.16em; text-transform:uppercase; }
+    h2 { margin:9px 0 0; font-family:Georgia, "Times New Roman", serif; font-size:clamp(2rem, 4vw, 3.1rem); font-weight:500; line-height:1.08; letter-spacing:-.03em; }
+    .section-intro { max-width:490px; margin:0; color:var(--muted); font-size:.95rem; }
+    .report-feature { display:grid; grid-template-columns:1.1fr .9fr; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:var(--white); }
+    .feature-main { padding:clamp(26px, 5vw, 46px); }
+    .feature-main h3 { margin:0 0 12px; font-family:Georgia, "Times New Roman", serif; font-size:1.8rem; font-weight:500; }
+    .feature-main p { max-width:560px; color:var(--muted); margin:0; }
+    .feature-side { display:flex; flex-direction:column; justify-content:center; gap:12px; padding:32px; background:#f0ece2; }
+    .feature-side .button { width:100%; }
+    .button.dark { background:var(--navy); color:white; }
+    .text-link { color:#72501b; font-weight:750; text-decoration-thickness:1px; text-underline-offset:4px; }
+    .audit-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; margin-top:26px; }
+    .audit-link { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:68px; padding:16px 18px; border:1px solid var(--line); border-radius:6px; background:var(--white); text-decoration:none; }
+    .audit-link:hover { border-color:#c6a56b; background:#fff; }
+    .audit-link strong { font-size:.91rem; line-height:1.35; }
+    .audit-link span { flex:none; color:#9a6d20; font-size:1.15rem; }
+    .method { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:28px; }
+    .method article { padding:24px; border-top:2px solid var(--gold); background:var(--white); }
+    .method small { color:#9a6d20; font-weight:850; letter-spacing:.13em; text-transform:uppercase; }
+    .method h3 { margin:10px 0 8px; font-size:1.05rem; }
+    .method p { margin:0; color:var(--muted); font-size:.9rem; }
+    .note { margin-top:28px; padding:18px 20px; border-left:3px solid var(--gold); background:#efebe1; color:#5c6470; font-size:.87rem; }
+    footer { padding:28px 0; background:var(--navy); color:#cbd4e1; font-size:.82rem; }
+    footer .wrap { display:flex; justify-content:space-between; gap:20px; }
+    @media (max-width:700px) {
+      .wrap { width:min(100% - 32px, var(--max)); }
+      .topbar-inner { min-height:60px; }
+      .nav { gap:14px; font-size:.78rem; }
+      .nav a:first-child { display:none; }
+      .hero { padding:58px 0 52px; }
+      h1 { font-size:clamp(2.55rem, 13vw, 4.2rem); }
+      .hero-copy { font-size:1rem; }
+      .stats { grid-template-columns:1fr; margin-top:42px; }
+      .stat { display:flex; align-items:baseline; gap:14px; padding:15px 18px; }
+      .stat strong { min-width:78px; font-size:1.7rem; }
+      .stat span { margin:0; }
+      main { padding:54px 0 62px; }
+      .section-head { display:block; }
+      .section-intro { margin-top:14px; }
+      .report-feature { grid-template-columns:1fr; }
+      .feature-side { padding:22px; }
+      .audit-grid { grid-template-columns:1fr; gap:9px; }
+      .audit-link { min-height:62px; }
+      .method { grid-template-columns:1fr; gap:10px; }
+      .method article { padding:20px; }
+      footer .wrap { display:block; }
+      footer .wrap span { display:block; margin-top:5px; }
     }
-    .toolbar strong { font-size: 14px; }
-    .toolbar a {
-      color: #f4efe4;
-      font-size: 13px;
-      text-decoration: none;
-      border: 1px solid #d9a441;
-      border-radius: 4px;
-      padding: 7px 10px;
-      white-space: nowrap;
-    }
-    .report {
-      display: block;
-      flex: 1 1 auto;
-      width: 100%;
-      min-height: 0;
-      border: 0;
-      background: #e6e8ec;
-    }
-    .fallback {
-      padding: 24px;
-      text-align: center;
-      font-size: 14px;
-    }
-    @media print {
-      .toolbar { display: none; }
-      html, body { height: 100%; overflow: visible; }
-      .report { height: 100vh; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior:auto; }
+      *, *:before, *:after { transition:none !important; }
     }
   </style>
 </head>
 <body>
-  <header class="toolbar">
-    <strong>Small-Business Website Audit Report</strong>
-    <a href="./audit-report.pdf" target="_blank" rel="noopener">Open PDF</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">SMALL-BUSINESS WEBSITE AUDITS</div>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#overview">Overview</a>
+        <a href="#audits">Individual audits</a>
+        <a href="#method">Method</a>
+      </nav>
+    </div>
   </header>
-  <iframe
-    class="report"
-    src="./audit-report.pdf#view=FitH"
-    title="Small-Business Website Audit Report — PDF"
-  >
-    <p class="fallback">Your browser cannot display the report inline.
-      <a href="./audit-report.pdf">Open the PDF report</a>.</p>
-  </iframe>
+
+  <section class="hero" id="overview">
+    <div class="wrap">
+      <div class="eyebrow">Independent research portfolio</div>
+      <h1>Small details.<br>Better customer journeys.</h1>
+      <p class="hero-copy">A collection of structured website audits for independent businesses. Each review looks at the site as a prospective customer would, identifies specific points of friction, and turns the evidence into practical recommendations.</p>
+      <div class="actions">
+        <a class="button primary" href="./audit-report.pdf">Read the portfolio report</a>
+        <a class="button secondary" href="#audits">Browse all 16 audits</a>
+      </div>
+      <div class="stats" aria-label="Portfolio figures">
+        <div class="stat"><strong>16</strong><span>individual business audits</span></div>
+        <div class="stat"><strong>48</strong><span>documented findings</span></div>
+        <div class="stat"><strong>16</strong><span>individual PDF reports</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <section class="wrap">
+      <div class="section-head">
+        <div><div class="kicker">The portfolio</div><h2>Evidence before opinion.</h2></div>
+        <p class="section-intro">The aim is not to redesign every website. It is to spot concrete issues that make it harder for a visitor to understand an offer, find information, or take the next step.</p>
+      </div>
+      <div class="report-feature">
+        <div class="feature-main">
+          <h3>Portfolio overview</h3>
+          <p>The combined report explains the review approach, the recurring themes, and examples of the kinds of improvements identified across the completed audits.</p>
+          <p style="margin-top:18px"><a class="text-link" href="./audit-report.pdf">Open the combined PDF report →</a></p>
+        </div>
+        <div class="feature-side">
+          <a class="button dark" href="./audit-report.pdf">View combined report</a>
+          <a class="button" style="border:1px solid #c9c1b2;color:#26364d" href="https://github.com/enzputim/small-business-audit">View source repository</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="audits" style="padding-top:72px">
+      <div class="section-head">
+        <div><div class="kicker">Individual reports</div><h2>Explore the audits.</h2></div>
+        <p class="section-intro">Each link opens the corresponding business-specific PDF. The reports use a consistent structure for observations, customer impact, and recommended fixes.</p>
+      </div>
+      <div class="audit-grid">
+        <a class="audit-link" href="./audits/Andrew%20Walker%20Ceramics%20%E2%80%94%20Website%20Review.pdf"><strong>Andrew Walker Ceramics</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Billy%27s%20Bikes%20%E2%80%94%20Website%20Review.pdf"><strong>Billy's Bikes</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Biscuit%20Clothing%20%E2%80%94%20Website%20Review.pdf"><strong>Biscuit Clothing</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Black%20Fox%20Bindery%20%E2%80%94%20Website%20Review.pdf"><strong>Black Fox Bindery</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Bob%27s%20Canvas%20Shop%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Bob's Canvas Shop</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Insight%20Music%20School%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Insight Music School</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Jacksonville%20Pottery%20Studio%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Jacksonville Pottery Studio</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Just%20In%20Cakes%20Co.%20%E2%80%94%20Website%20Review.pdf"><strong>Just In Cakes Co.</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Les%20Fleurs%20%28Bristol%29%20%E2%80%94%20Website%20Review.pdf"><strong>Les Fleurs (Bristol)</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Mom%27s%20Pet%20Grooming%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Mom's Pet Grooming</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Nibbles%20Ice%20Cream%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Nibbles Ice Cream</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Safe%20Roads%20Driver%20Training%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Safe Roads Driver Training</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/St.%20Joseph%20Brazilian%20Jiu%20Jitsu%20%26%20MMA%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>St. Joseph Brazilian Jiu Jitsu &amp; MMA</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/Sunshine%20Locals%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>Sunshine Locals</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/The%20Clean%20Finatics%20Ltd.%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>The Clean Finatics Ltd.</strong><span>↗</span></a>
+        <a class="audit-link" href="./audits/The%20Secret%20Kingdoms%20%E2%80%94%20Website%20Review%20%281%29.pdf"><strong>The Secret Kingdoms</strong><span>↗</span></a>
+      </div>
+    </section>
+
+    <section class="wrap" id="method" style="padding-top:78px">
+      <div class="section-head">
+        <div><div class="kicker">Review method</div><h2>Three steps. One standard.</h2></div>
+        <p class="section-intro">The same review framework is used across businesses and sectors so findings stay specific, comparable, and actionable.</p>
+      </div>
+      <div class="method">
+        <article><small>01 / Observe</small><h3>Follow the customer journey</h3><p>Review key pages and decision points, recording what a visitor can see and where they may encounter friction.</p></article>
+        <article><small>02 / Evidence</small><h3>Verify the finding</h3><p>Ground each recommendation in a direct observation and the relevant page, rather than assumptions or generic design preferences.</p></article>
+        <article><small>03 / Recommend</small><h3>Make the next step clear</h3><p>Explain why the issue matters and provide a practical fix that fits the site's existing setup where possible.</p></article>
+      </div>
+      <div class="note">Scope note: these reports document website observations and recommendations at the time of review. They do not claim that businesses implemented the fixes or achieved measured commercial results.</div>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><strong>Small-Business Website Audit Portfolio</strong><span>Independent project · Reports and source available in the repository</span></div></footer>
 </body>
 </html>
