@@ -16,8 +16,51 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src import ai as ai_module  # noqa: E402
+from src import outreach as outreach_module  # noqa: E402
 from src.config import CONFIG  # noqa: E402
 from src.db import init_db  # noqa: E402
+
+
+class _MockOutreachProvider(ai_module.AIProvider):
+    """Deterministic test provider for AI-composed outreach drafts."""
+
+    @property
+    def name(self) -> str:
+        return "mock"
+
+    def _generate_raw(
+        self, *, prompt, model, temperature, max_tokens, business_id, stage,
+        schema=None,
+    ):
+        if stage != "outreach":
+            raise ai_module.AIError(f"No mock response configured for {stage}:{business_id}")
+        import json as _json
+        import re
+
+        def field(label: str) -> str:
+            match = re.search(rf"^{re.escape(label)}: (.+)$", prompt, re.MULTILINE)
+            return match.group(1).strip() if match else ""
+
+        name = field("Business name")
+        website = field("Website")
+        problem = field("Observed issue")
+        needs = field("Customer impact") or "find what they need"
+        body = (
+            "Hi,\n\n"
+            f"I was looking at {name}'s website ({website}) and noticed one small thing: "
+            f"{problem}. It can make things a little harder for a visitor who wants to "
+            f"{needs}. I've put together a short, practical suggestion that should fit the "
+            "tools the site already uses and does not need a rebuild. If it would be useful, "
+            "I'd be happy to send the full details, with no pressure either way.\n\n"
+            "Best regards\n"
+        )
+        data = {"subject": f"A quick note about {name}'s website", "body": body}
+        return ai_module.AIResponse(
+            text=_json.dumps(data), model="mock",
+            tokens_in=ai_module._estimate_tokens(prompt),
+            tokens_out=ai_module._estimate_tokens(_json.dumps(data)),
+            cost_usd=0.0, duration_ms=0,
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +83,7 @@ def isolated_config(monkeypatch, tmp_path):
     monkeypatch.setattr(CONFIG, "discovery_offline", True)
     monkeypatch.setattr(CONFIG, "discovery_sources_json", "")
     monkeypatch.setattr(CONFIG, "discovery_web_search_enabled", False)
+    monkeypatch.setattr(CONFIG, "discovery_osm_enabled", False)
     monkeypatch.setattr(CONFIG, "discovery_countries", ["GB"])
     monkeypatch.setattr(CONFIG, "discovery_cities", ["London"])
     monkeypatch.setattr(CONFIG, "discovery_industries", ["bakery"])
@@ -49,6 +93,16 @@ def isolated_config(monkeypatch, tmp_path):
     monkeypatch.setattr(CONFIG, "respect_robots_txt", True)
     monkeypatch.setattr(CONFIG, "allow_private_network", False)
     monkeypatch.setattr(CONFIG, "ai_max_retries", 1)
+    monkeypatch.setattr(CONFIG, "ai_max_output_repairs", 1)
+    monkeypatch.setattr(CONFIG, "ai_daily_request_limit", 50)
+    monkeypatch.setattr(CONFIG, "ai_max_requests_per_business", 7)
+    monkeypatch.setattr(CONFIG, "discovery_ai_scoring", False)
+    monkeypatch.setattr(CONFIG, "max_cold_outreach_per_day", 3)
+    monkeypatch.setattr(CONFIG, "max_replies_per_day", 5)
+    monkeypatch.setattr(CONFIG, "dashboard_loopback_no_auth", True)
+    monkeypatch.setattr(CONFIG, "pdf_from_snapshot", True)
+    monkeypatch.setattr(CONFIG, "min_verified_fixes", 3)
+    monkeypatch.setattr(CONFIG, "max_fixes_per_business", 3)
     monkeypatch.setattr(CONFIG, "ai_retry_backoff_seconds", 0.0)
     monkeypatch.setattr(CONFIG, "ai_max_cost_per_business", 10.0)
     monkeypatch.setattr(CONFIG, "ai_max_daily_budget", 100.0)
@@ -74,6 +128,9 @@ def isolated_config(monkeypatch, tmp_path):
         raise AssertionError("real network request blocked during tests")
 
     monkeypatch.setattr("src.net.requests.get", _blocked)
+    # Outreach drafting always composes via AI; use a deterministic mock that
+    # produces a compliant, business-specific draft in isolated tests.
+    monkeypatch.setattr(outreach_module, "get_provider", lambda: _MockOutreachProvider())
 
     init_db()
     ai_module._usage.clear()

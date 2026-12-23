@@ -383,6 +383,62 @@ def test_qualify_checks_contact_page_when_homepage_has_link_only(monkeypatch):
     assert repo.get_business(bid)["contact_channel"] == "bakery@testbakery.example"
 
 
+def test_qualify_rejects_site_evidence_of_chain_or_franchise(monkeypatch):
+    franchise_html = (
+        "<html><body><h1>Test Bakery</h1>"
+        "<p>We are a family-run bakery at 12 High Street, London. Call 020 7946 0958 "
+        "or email hello@testbakery.example. Franchise opportunities available.</p>"
+        "</body></html>"
+    )
+    _mock_homepage(monkeypatch, html=franchise_html)
+    bid = make_business(website="https://franchisebakery.example/")
+    r = qualify(bid)
+    assert r.accepted is False
+    assert "chain/franchise evidence" in (r.rejected_reason or "").lower()
+
+    many_stores_html = (
+        "<html><body><h1>Test Bakery</h1>"
+        "<p>Family-run bakery with 120 shops across the country. Visit 12 High Street, "
+        "London, call 020 7946 0958 or email hello@testbakery.example.</p>"
+        "</body></html>"
+    )
+    _mock_homepage(monkeypatch, html=many_stores_html)
+    bid2 = make_business(name="Many Stores Bakery", website="https://manystores.example/")
+    r2 = qualify(bid2)
+    assert r2.accepted is False and "chain/franchise evidence" in (r2.rejected_reason or "").lower()
+
+
+def test_qualify_rejects_placeholder_email_and_accepts_stored_public_email(monkeypatch):
+    # GoDaddy store templates expose filler@godaddy.com as a signed-in user.
+    placeholder_html = (
+        "<html><body><h1>Test Bakery</h1><p>Family-run bakery at 12 High Street, "
+        "London. Call 020 7946 0958. Signed in as: filler@godaddy.com</p>"
+        "</body></html>"
+    )
+    _mock_homepage(monkeypatch, html=placeholder_html)
+    bid = make_business(website="https://placeholdermailbakery.example/")
+    r = qualify(bid)
+    assert r.accepted is False
+    assert "contact channel" in (r.rejected_reason or "")
+    assert repo.get_business(bid)["status"] == "rejected"
+
+    # A real public email stored by discovery (e.g. OSM) is a valid fallback
+    # when the homepage itself exposes no email/contact link.
+    no_contact_html = (
+        "<html><body><h1>Stored Email Bakery</h1><p>Family-run bakery at 12 High "
+        "Street, London. Call 020 7946 0958 for today's bread.</p></body></html>"
+    )
+    _mock_homepage(monkeypatch, html=no_contact_html)
+    bid2 = make_business(
+        name="Stored Email Bakery", website="https://storedemailbakery.example/",
+        contact_channel="hello@storedemailbakery.example",
+    )
+    r2 = qualify(bid2)
+    assert r2.accepted is True
+    assert repo.get_business(bid2)["contact_channel"] == "hello@storedemailbakery.example"
+    assert repo.get_business(bid2)["contact_channel_source"] == "discovery source"
+
+
 def test_qualify_all_only_processes_new_businesses(monkeypatch):
     _mock_homepage(monkeypatch)
     b1 = make_business(website="https://one.example/")
@@ -526,6 +582,56 @@ def test_research_detects_cross_page_contact_contradictions():
     page_ids = {p["id"] for p in repo.get_pages_for_business(bid)}
     assert contradiction[0]["page_id"] in page_ids
     assert any("Multiple different" in lim for lim in result.limitations)
+
+
+def test_research_skips_binary_pdf_content_and_records_limitation():
+    from src.net import FetchResult
+    bid = make_business(website="https://menubakery.example/")
+    website = "https://menubakery.example/"
+    pdf_url = "https://menubakery.example/menu.pdf"
+    fetcher = FakeHTTP({
+        website: (
+            '<html><body><h1>Menu Bakery</h1><p>Fresh bread daily.</p>'
+            '<a href="/menu.pdf">View menu</a></body></html>'
+        ),
+        pdf_url: FetchResult(
+            ok=True, status_code=200, url=pdf_url, final_url=pdf_url,
+            text="%PDF-1.4\n binary menu bytes",
+            content_type="application/pdf",
+        ),
+    })
+    result = research_business(
+        bid, website, browser=NoBrowser(), fetcher=fetcher
+    )
+    # The PDF link is recorded as a limitation, not parsed as an HTML page.
+    assert result.pages_inspected == 1
+    assert any("Non-HTML content" in lim for lim in result.limitations)
+    pdf_pages = [p for p in repo.get_pages_for_business(bid) if p["url"] == pdf_url]
+    assert pdf_pages and pdf_pages[0]["access_limitation"]
+    content = repo.get_latest_page_content(pdf_pages[0]["id"])
+    assert content["visible_text"] == ""
+    assert "%PDF" not in (content["visible_text"] or "")
+
+
+def test_research_records_observed_public_emails_without_placeholders():
+    bid = make_business(website="https://emailbakery.example/")
+    website = "https://emailbakery.example/"
+    home = (
+        "<html><body><h1>Email Bakery</h1>"
+        "<p>Email hello@emailbakery.example or filler@godaddy.com.</p>"
+        '<a href="mailto:orders@emailbakery.example">Order</a></body></html>'
+    )
+    fetcher = FakeHTTP({website: home})
+    research_business(bid, website, browser=NoBrowser(), fetcher=fetcher)
+    contacts = repo.get_contacts_for_business(bid)
+    values = {(c["channel"], c["value"]) for c in contacts}
+    assert ("email", "hello@emailbakery.example") in values
+    assert ("email", "orders@emailbakery.example") in values
+    assert all(c["value"] != "filler@godaddy.com" for c in contacts)
+    assert all(c["source"] == "website_research" for c in contacts)
+    # Re-running research does not duplicate observed contacts.
+    research_business(bid, website, browser=NoBrowser(), fetcher=fetcher)
+    assert len(repo.get_contacts_for_business(bid)) == len(contacts)
 
 
 def test_research_captures_real_screenshot_when_browser_available():

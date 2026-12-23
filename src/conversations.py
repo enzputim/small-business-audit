@@ -16,7 +16,14 @@ from . import repositories
 from .ai import AIError, wrap_untrusted
 from .config import CONFIG
 from .email_provider import EmailProvider, IncomingMessage, get_email_provider
-from .outreach import create_reply_draft, _normalise_email, _sender_signoff
+from .outreach import (
+    cancel_ineligible_mirrors,
+    create_reply_draft,
+    stop_cold_outreach,
+    _normalise_email,
+    _sender_signoff,
+)
+from .impact import record_bounce_impact, record_reply_impact
 from .repositories import (
     add_conversation,
     add_do_not_contact,
@@ -173,6 +180,84 @@ def _detect_automated(message: IncomingMessage) -> Optional[Classification]:
     return None
 
 
+_NO_CONTACT_RE = re.compile(
+    r"(?:\bunsubscribe\b|\bopt[- ]?out\b|"
+    r"\bstop (?:emailing|contacting|messaging|sending)\b|"
+    r"\b(?:do not|don'?t) (?:contact|email|message|send (?:me|us))\b|"
+    r"\bremove (?:me|us) from\b|\btake (?:me|us) off\b|"
+    r"\bno further (?:contact|emails?|messages?)\b|"
+    r"\bdon'?t email (?:me|us) again\b|\bno more emails?\b|"
+    r"\bleave (?:me|us) alone\b|\bcease (?:contacting|emailing)\b)",
+    re.I,
+)
+_NOT_INTERESTED_RE = re.compile(
+    r"(?:\bnot interested\b|\bno thanks?\b|\bno thank you\b|"
+    r"\bwe(?:'ll| will) pass\b|\b(?:we are|we'?re) not interested\b|"
+    r"\bnot for us\b|\bno need(?: thanks)?\b|\bdecline\b|"
+    r"\bnot right now\b)",
+    re.I,
+)
+_REQUEST_PDF_RE = re.compile(
+    r"(?:\b(?:send|email|e-mail|attach|share|forward|need|want|like)\b[^\n]{0,60}"
+    r"\b(?:pdf|audit report|review report|full report|report)\b|"
+    r"\b(?:pdf|audit report|review report)\b[^\n]{0,40}"
+    r"\b(?:please|attached|send|share)\b|"
+    r"\bsend (?:it|that|the report|the review) over\b)",
+    re.I,
+)
+_INTERESTED_RE = re.compile(
+    r"(?:\byes\b[^\n]{0,40}\b(?:interested|please|send|tell me more|share|happy)\b|"
+    r"\b(?:i'?m|i am|we'?re|we are) interested\b|\binterested\b|"
+    r"\btell me more\b|\bmore (?:information|info|details)\b|"
+    r"\bhappy to (?:discuss|talk|chat|hear)\b|"
+    r"\blet'?s (?:talk|discuss|chat)\b|\bgive me a call\b|\bcall me\b|"
+    r"\bsounds (?:good|interesting|great)\b|"
+    r"\bwould like to (?:know|hear|see) more\b|\bcount me in\b)",
+    re.I,
+)
+
+
+def _detect_obvious(message: IncomingMessage) -> Optional[Classification]:
+    """Deterministic rule-first classification for obvious replies (0 AI).
+
+    Handles unambiguous refusals/unsubscribe requests, clear PDF requests, and
+    clear interest. Genuinely ambiguous messages (questions, mixed signals)
+    return None so the bounded single AI fallback can decide, or manual review
+    if the call fails/is capped.
+    """
+    text = f"{message.subject or ''}\n{message.body or ''}"
+    excerpt = (message.body or "")[:200]
+    if _NO_CONTACT_RE.search(text):
+        return Classification(
+            category="no_further_contact",
+            confidence="high",
+            reasoning="Matched explicit unsubscribe / stop-contact wording.",
+            excerpt=excerpt,
+        )
+    if _NOT_INTERESTED_RE.search(text):
+        return Classification(
+            category="not_interested",
+            confidence="high",
+            reasoning="Matched clear decline / not-interested wording.",
+            excerpt=excerpt,
+        )
+    if _REQUEST_PDF_RE.search(text):
+        return Classification(
+            category="request_pdf",
+            confidence="high",
+            reasoning="Matched clear request for the audit PDF/report.",
+            excerpt=excerpt,
+        )
+    if _INTERESTED_RE.search(text):
+        return Classification(
+            category="interested",
+            confidence="high",
+            reasoning="Matched clear interest wording.",
+            excerpt=excerpt,
+        )
+    return None
+
+
 class ReplyClassifier:
     def __init__(self, provider=None, business_id: str = ""):
         self.provider = provider or repositories_provider()
@@ -182,6 +267,9 @@ class ReplyClassifier:
         fast = _detect_automated(message)
         if fast is not None:
             return fast
+        obvious = _detect_obvious(message)
+        if obvious is not None:
+            return obvious
 
         prompt = (
             "Classify this incoming email reply from a small-business owner into "
@@ -264,6 +352,7 @@ def sync_inbox(
 
     results: list[dict] = []
     skipped = 0
+    cancelled = 0
     for msg in messages:
         if inbound_exists(msg.provider_message_id):
             skipped += 1
@@ -284,7 +373,7 @@ def sync_inbox(
             classifier = None
         try:
             classification = classify_and_route(
-                msg, inbound_id, classifier=classifier
+                msg, inbound_id, classifier=classifier, provider=provider
             )
         except Exception as exc:
             record_event(
@@ -301,6 +390,7 @@ def sync_inbox(
                 reasoning=classification.reasoning,
                 excerpt=classification.excerpt, manual_review=True,
             )
+        cancelled += int(getattr(classification, "cancelled_mirrors", 0) or 0)
         results.append({
             "inbound_id": inbound_id,
             "provider_message_id": msg.provider_message_id,
@@ -309,15 +399,26 @@ def sync_inbox(
             "classification": classification.category,
             "confidence": classification.confidence,
         })
+    try:
+        cancelled += int(
+            cancel_ineligible_mirrors(provider=provider).get("cancelled", 0)
+        )
+    except Exception as exc:
+        record_event(
+            "outreach.mirror_cancel_failed",
+            f"Could not cancel blocked cold mirrors after inbox sync: {exc}",
+        )
     record_event(
         "inbox.synced",
-        f"Synced {len(results)} new message(s); {skipped} duplicate(s) skipped",
+        f"Synced {len(results)} new message(s); {skipped} duplicate(s) skipped; "
+        f"{cancelled} blocked cold mirror(s) cancelled",
     )
     return {
         "synced": len(results),
         "skipped_duplicates": skipped,
         "classified": results,
         "provider": provider_status,
+        "cancelled_mirrors": cancelled,
     }
 
 
@@ -481,6 +582,7 @@ def classify_and_route(
     message: IncomingMessage,
     inbound_id: str,
     classifier: Optional[ReplyClassifier] = None,
+    provider=None,
 ) -> Classification:
     """Classify one inbound message, link it to business/conversation, route."""
     business_id = _find_business_for_message(message)
@@ -492,6 +594,45 @@ def classify_and_route(
     # Link inbound to business early so events/classification can reference it.
     if business_id:
         link_inbound_to_business(inbound_id, business_id=business_id)
+        # Any inbound reply stops future cold outreach and cancels unsent cold
+        # drafts so they cannot be sent later.
+        try:
+            stopped = stop_cold_outreach(
+                business_id,
+                reason=f"inbound reply received ({classification.category})",
+                inbound_id=inbound_id,
+            )
+            if stopped:
+                record_event(
+                    "outreach.cold_stopped_on_reply",
+                    f"Stopped {len(stopped)} unsent cold draft(s) after inbound reply",
+                    entity_type="business", entity_id=business_id,
+                )
+        except Exception as exc:
+            record_event(
+                "outreach.cold_stop_failed",
+                f"Could not stop cold drafts after inbound reply: {exc}",
+                entity_type="business", entity_id=business_id,
+            )
+        # Remove any unsent initial cold mirror now so it cannot be sent from
+        # Gmail after the business has replied.
+        try:
+            cancelled = cancel_ineligible_mirrors(provider=provider)
+            cancelled_count = int(cancelled.get("cancelled") or 0)
+            classification.cancelled_mirrors = cancelled_count
+            if cancelled_count:
+                record_event(
+                    "outreach.cold_mirror_cancelled_on_reply",
+                    f"Cancelled {cancelled_count} unsent cold mirror(s) "
+                    "after inbound reply",
+                    entity_type="business", entity_id=business_id,
+                )
+        except Exception as exc:
+            record_event(
+                "outreach.cold_mirror_cancel_failed",
+                f"Could not cancel unsent cold mirrors after inbound reply: {exc}",
+                entity_type="business", entity_id=business_id,
+            )
         # Update or create contact record for the sender if it is a valid email.
         sender_addr = _normalise_email(message.sender)
         if sender_addr:
@@ -523,6 +664,17 @@ def classify_and_route(
         excerpt=classification.excerpt,
         manual_review=manual_review,
     )
+    if business_id and classification.category != "bounce":
+        try:
+            record_reply_impact(
+                business_id, message, inbound_id, classification
+            )
+        except Exception as exc:
+            record_event(
+                "impact.record_failed",
+                f"Could not record reply impact event: {exc}",
+                entity_type="business", entity_id=business_id,
+            )
 
     conversation_id: Optional[str] = None
     if business_id:
@@ -535,6 +687,29 @@ def classify_and_route(
     # --- Route by category -------------------------------------------------
     if classification.category == "bounce":
         _handle_bounce(message, inbound_id, business_id, conversation_id)
+        # A bounce may have resolved the business only inside _handle_bounce;
+        # ensure any unsent cold mirror is removed immediately too.
+        try:
+            cancelled = cancel_ineligible_mirrors(provider=provider)
+            bounce_cancelled = int(cancelled.get("cancelled") or 0)
+            if bounce_cancelled:
+                classification.cancelled_mirrors = (
+                    int(getattr(classification, "cancelled_mirrors", 0) or 0)
+                    + bounce_cancelled
+                )
+            if bounce_cancelled and business_id:
+                record_event(
+                    "outreach.cold_mirror_cancelled_on_bounce",
+                    f"Cancelled {bounce_cancelled} unsent cold mirror(s) "
+                    "after bounce",
+                    entity_type="business", entity_id=business_id,
+                )
+        except Exception as exc:
+            record_event(
+                "outreach.cold_mirror_cancel_failed",
+                f"Could not cancel unsent cold mirrors after bounce: {exc}",
+                entity_type="business", entity_id=business_id,
+            )
         return classification
 
     if classification.category in ("automated", "out_of_office"):
@@ -584,7 +759,8 @@ def classify_and_route(
         if conversation_id:
             update_conversation_status(conversation_id, "open")
         _create_response_draft(
-            message, inbound_id, business_id, conversation_id, classification.category
+            message, inbound_id, business_id, conversation_id,
+            classification.category, provider=provider,
         )
         return classification
 
@@ -654,6 +830,16 @@ def _handle_bounce(
         update_conversation_activity(conversation_id)
         if conversation_id:
             add_follow_up(conversation_id=conversation_id, status="manual_bounce_review")
+        try:
+            stop_cold_outreach(
+                business_id, reason="bounce received", inbound_id=inbound_id
+            )
+            record_bounce_impact(
+                business_id, message, inbound_id,
+                outbound_message_id=outbound["id"] if outbound else None,
+            )
+        except Exception:
+            pass
         record_event(
             "email.bounce_handled",
             f"Bounce recorded for {business_id}; delivery NOT confirmed",
@@ -667,6 +853,7 @@ def _create_response_draft(
     business_id: str,
     conversation_id: Optional[str],
     category: str,
+    provider=None,
 ) -> Optional[str]:
     recipient = _normalise_email(message.sender)
     if not recipient:
@@ -683,17 +870,15 @@ def _create_response_draft(
     pdf_attached = False
     if category == "request_pdf":
         try:
-            from .pdf import generate_audit_pdf
-            pdf_result = generate_audit_pdf(
-                business_id=business_id,
-                revalidate_first=CONFIG.pdf_revalidate_before_generate,
-            )
+            from .pdf import find_or_generate_snapshot_pdf
+            pdf_result = find_or_generate_snapshot_pdf(business_id)
             if pdf_result.get("status") == "qa_passed" or pdf_result.get("qa", {}).get("ok"):
                 attachment_path = pdf_result["file_path"]
                 pdf_attached = True
                 record_event(
                     "inbound.pdf_attached",
-                    f"Generated audit PDF {pdf_result.get('filename')} for PDF request",
+                    f"{'Reused' if pdf_result.get('reused') else 'Generated'} "
+                    f"audit PDF {pdf_result.get('filename')} from snapshot for PDF request",
                     entity_type="business", entity_id=business_id,
                 )
             else:
@@ -752,9 +937,33 @@ def _create_response_draft(
             )
         except Exception:
             pass
+    # Mirror positive/PDF reply drafts immediately for one-click Send. This
+    # never sends; it only places the draft in Gmail Drafts.
+    try:
+        from .outreach import mirror_draft_now
+        mirror_result = mirror_draft_now(draft_id, provider=provider)
+        if mirror_result.get("mirrored"):
+            record_event(
+                "inbound.reply_mirrored",
+                f"Mirrored reply draft {draft_id} to Gmail Drafts for one-click send",
+                entity_type="business", entity_id=business_id,
+            )
+        elif mirror_result.get("status") not in ("already_mirrored",):
+            record_event(
+                "inbound.reply_mirror_pending",
+                f"Reply draft {draft_id} kept ready; Gmail mirror status: "
+                f"{mirror_result.get('status')}",
+                entity_type="business", entity_id=business_id,
+            )
+    except Exception as exc:
+        record_event(
+            "inbound.reply_mirror_failed",
+            f"Could not mirror reply draft {draft_id}: {exc}",
+            entity_type="business", entity_id=business_id,
+        )
     record_event(
         "inbound.reply_drafted",
-        f"Prepared {category} response draft {draft_id} (awaiting human approval)",
+        f"Prepared {category} response draft {draft_id} (ready for one-click send)",
         entity_type="business", entity_id=business_id,
     )
     return draft_id

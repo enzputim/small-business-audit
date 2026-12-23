@@ -53,6 +53,11 @@ def _env_bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).lower() in ("1", "true", "yes", "on")
 
 
+def _env_list(name: str) -> List[str]:
+    """Comma-separated list; an unset or empty value means no filter."""
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
 @dataclass
 class AppConfig:
     # --- directories ---
@@ -88,20 +93,30 @@ class AppConfig:
         self.private_dir.mkdir(parents=True, exist_ok=True)
 
     # --- discovery ---
+    # Empty lists = no filter (discover across all countries/cities/industries).
     discovery_countries: List[str] = field(
-        default_factory=lambda: [s.strip() for s in _env("AUDIT_COUNTRIES", "GB,US").split(",") if s.strip()]
+        default_factory=lambda: _env_list("AUDIT_COUNTRIES")
     )
     discovery_cities: List[str] = field(
-        default_factory=lambda: [s.strip() for s in _env("AUDIT_CITIES", "London,Bristol").split(",") if s.strip()]
+        default_factory=lambda: _env_list("AUDIT_CITIES")
     )
     discovery_industries: List[str] = field(
-        default_factory=lambda: [s.strip() for s in _env("AUDIT_INDUSTRIES", "bakery,florist,bookshop,cafe,bike shop,pet grooming").split(",") if s.strip()]
+        default_factory=lambda: _env_list("AUDIT_INDUSTRIES")
     )
     # Explicit, operator-configured directory/association sources (JSON list).
     # No placeholder sources are ever generated automatically.
     discovery_sources_json: str = _env("AUDIT_DISCOVERY_SOURCES", "")
     discovery_web_search_enabled: bool = _env_bool("AUDIT_DISCOVERY_WEB_SEARCH", True)
+    # OpenStreetMap/Nominatim public map search: reliable real-business POI
+    # results with websites, unlike brittle search-engine HTML scraping.
+    # Opt-in so tests/offline runs never make unexpected network requests.
+    discovery_osm_enabled: bool = _env_bool("AUDIT_DISCOVERY_OSM", False)
+    discovery_osm_endpoint: str = _env(
+        "AUDIT_DISCOVERY_OSM_ENDPOINT",
+        "https://nominatim.openstreetmap.org/search",
+    )
     discovery_offline: bool = _env_bool("AUDIT_DISCOVERY_OFFLINE", False)
+    discovery_ai_scoring: bool = _env_bool("AUDIT_DISCOVERY_AI_SCORING", False)
     max_new_prospects_per_run: int = _env_int("AUDIT_MAX_NEW_PROSPECTS", 10)
     crawl_limit: int = _env_int("AUDIT_CRAWL_LIMIT", 25)
     crawl_depth: int = _env_int("AUDIT_CRAWL_DEPTH", 3)
@@ -117,11 +132,19 @@ class AppConfig:
     ai_fix_model: str = _env("AUDIT_AI_FIX_MODEL", "")
     ai_reviewer_model: str = _env("AUDIT_AI_REVIEWER_MODEL", "")
     ai_fallback_model: str = _env("AUDIT_AI_FALLBACK_MODEL", "")
+    # Reasoning effort for OpenRouter reasoning models (low/medium/high/off).
+    # "low" keeps per-stage latency practical for free models.
+    ai_reasoning_effort: str = _env("AUDIT_AI_REASONING_EFFORT", "low")
     ai_temperature: float = _env_float("AUDIT_AI_TEMPERATURE", 0.3)
     ai_max_tokens: int = _env_int("AUDIT_AI_MAX_TOKENS", 1500)
     ai_timeout_seconds: int = _env_int("AUDIT_AI_TIMEOUT", 60)
-    ai_max_retries: int = _env_int("AUDIT_AI_MAX_RETRIES", 3)
+    ai_max_retries: int = _env_int("AUDIT_AI_MAX_RETRIES", 1)
+    ai_max_output_repairs: int = _env_int("AUDIT_AI_MAX_OUTPUT_REPAIRS", 1)
+    ai_daily_request_limit: int = _env_int("AUDIT_AI_DAILY_REQUEST_LIMIT", 50)
+    ai_max_requests_per_business: int = _env_int("AUDIT_AI_MAX_REQUESTS_PER_BUSINESS", 7)
+    ai_circuit_reset_tz: str = _env("AUDIT_AI_CIRCUIT_RESET_TZ", "UTC")
     ai_retry_backoff_seconds: float = _env_float("AUDIT_AI_RETRY_BACKOFF", 1.0)
+    max_audit_jobs_per_run: int = _env_int("AUDIT_MAX_AUDIT_JOBS_PER_RUN", 10)
     ai_max_cost_per_business: float = _env_float("AUDIT_AI_MAX_COST_PER_BUSINESS", 0.10)
     ai_max_daily_budget: float = _env_float("AUDIT_AI_MAX_DAILY_BUDGET", 2.00)
     ai_cost_per_1k_input: float = _env_float("AUDIT_AI_COST_PER_1K_INPUT", 0.0001)
@@ -156,13 +179,17 @@ class AppConfig:
     dashboard_host: str = _env("AUDIT_DASHBOARD_HOST", "127.0.0.1")
     dashboard_port: int = _env_int("AUDIT_DASHBOARD_PORT", 5000)
     dashboard_token: str = _env("AUDIT_DASHBOARD_TOKEN", "")
+    dashboard_loopback_no_auth: bool = _env_bool("AUDIT_DASHBOARD_LOOPBACK_NO_AUTH", True)
 
     # --- outreach ---
     max_outreach_per_day: int = _env_int("AUDIT_MAX_OUTREACH_PER_DAY", 5)
+    max_cold_outreach_per_day: int = _env_int("AUDIT_MAX_COLD_OUTREACH_PER_DAY", 3)
+    max_replies_per_day: int = _env_int("AUDIT_MAX_REPLIES_PER_DAY", 5)
     outreach_subject_prefix: str = _env("AUDIT_OUTREACH_SUBJECT_PREFIX", "")
 
     # --- PDF ---
-    pdf_revalidate_before_generate: bool = _env_bool("AUDIT_PDF_REVALIDATE", True)
+    pdf_revalidate_before_generate: bool = _env_bool("AUDIT_PDF_REVALIDATE", False)
+    pdf_from_snapshot: bool = _env_bool("AUDIT_PDF_FROM_SNAPSHOT", True)
 
     # --- portfolio ---
     portfolio_public_url: str = _env("AUDIT_PORTFOLIO_URL", "https://enzputim.github.io/small-business-audit/")
@@ -170,6 +197,8 @@ class AppConfig:
 
     # --- quality control ---
     max_recommendations_per_business: int = _env_int("AUDIT_MAX_RECOMMENDATIONS", 3)
+    max_fixes_per_business: int = _env_int("AUDIT_MAX_FIXES", 3)
+    min_verified_fixes: int = _env_int("AUDIT_MIN_VERIFIED_FIXES", 3)
 
 
 CONFIG = AppConfig()

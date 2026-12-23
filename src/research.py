@@ -25,14 +25,17 @@ from bs4 import BeautifulSoup
 from .config import CONFIG
 from .discovery import normalise_domain
 from .net import FetchResult, safe_get
+from .qualification import is_usable_contact_email
 from .repositories import (
     add_evidence,
     add_page_content,
     add_research_run,
+    get_contacts_for_business,
     get_latest_page_content,
     get_pages_for_business,
     record_event,
     update_research_run,
+    upsert_contact,
     upsert_page,
 )
 
@@ -243,6 +246,28 @@ def _extract_links(html: str, base_url: str) -> list[dict]:
     return out[:200]
 
 
+def _is_non_html_response(result: FetchResult, url: str) -> bool:
+    """Return True for binary/non-HTML responses that must not be parsed as pages."""
+    content_type = (result.content_type or "").split(";")[0].strip().lower()
+    if content_type and (
+        content_type.startswith(("image/", "audio/", "video/"))
+        or content_type in {
+            "application/pdf", "application/x-pdf", "application/zip",
+            "application/octet-stream", "application/javascript",
+            "text/css", "application/json",
+        }
+    ):
+        return True
+    head = (result.text or "").lstrip()[:8].lower()
+    if head.startswith("%pdf-"):
+        return True
+    path = urlparse(url).path.lower()
+    return path.endswith((
+        ".pdf", ".zip", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg",
+        ".mp4", ".mp3",
+    ))
+
+
 def _extract_images(html: str, base_url: str) -> list[dict]:
     soup = BeautifulSoup(html or "", "html.parser")
     out = []
@@ -447,6 +472,7 @@ class WebsiteResearcher:
                 page_ids[page.url] = self._store_page(page)
 
             self._check_contradictions(page_ids)
+            self._record_observed_contacts()
 
             limitations = list(dict.fromkeys(self.limitations))
             summary = (
@@ -510,6 +536,10 @@ class WebsiteResearcher:
                 final_url = browser_final or url
                 method = "browser"
                 rendered = True
+                # A successful browser navigation yields HTTP 200-equivalent
+                # content even though Playwright does not expose status here;
+                # without this, pages_inspected undercounts rendered pages.
+                status_code = status_code or 200
                 # Only accept a screenshot that actually exists on disk.
                 try:
                     from pathlib import Path
@@ -547,6 +577,16 @@ class WebsiteResearcher:
             final_url = result.final_url or url
             if not _is_internal(final_url, base_host):
                 limitation = f"Redirected off-site to {final_url}; off-site content not inspected"
+                self.limitations.append(f"{url}: {limitation}")
+                return PageInspection(
+                    url=url, final_url=final_url, title=None, status_code=status_code,
+                    method="http", rendered_in_browser=False, html=None,
+                    visible_text="", headings=[], links=[], images=[],
+                    access_limitation=limitation, screenshot_path=None,
+                )
+            if _is_non_html_response(result, final_url):
+                content_type = (result.content_type or "binary").split(";")[0].strip()
+                limitation = f"Non-HTML content ({content_type}); content not parsed"
                 self.limitations.append(f"{url}: {limitation}")
                 return PageInspection(
                     url=url, final_url=final_url, title=None, status_code=status_code,
@@ -684,6 +724,52 @@ class WebsiteResearcher:
 
         record("phone number", phones_by_value)
         record("email address", emails_by_value)
+
+    def _record_observed_contacts(self) -> None:
+        """Persist public email addresses actually observed in inspected pages.
+
+        Research only records addresses already visible on the site (or in
+        mailto links); it never guesses or constructs recipient addresses.
+        Existing contacts are left untouched and duplicates are avoided.
+        """
+        existing = {
+            (c.get("value") or "").strip().lower()
+            for c in get_contacts_for_business(self.business_id)
+            if (c.get("channel") or "").lower() == "email"
+        }
+        seen: dict[str, str] = {}
+        for page in self.pages:
+            if not page.html and not page.visible_text:
+                continue
+            candidates: list[str] = []
+            if page.html:
+                for match in re.finditer(
+                    r"mailto:([^\"'?>\s]+)", page.html, re.IGNORECASE
+                ):
+                    candidates.append(match.group(1))
+            for match in re.finditer(
+                r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+                page.visible_text or "",
+            ):
+                candidates.append(match.group(0))
+            for candidate in candidates:
+                email = candidate.strip().strip(".").lower()
+                if email in seen or email in existing:
+                    continue
+                if email.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
+                    continue
+                if not is_usable_contact_email(email):
+                    continue
+                seen[email] = page.url
+        for email, source_url in list(seen.items())[:10]:
+            upsert_contact(
+                business_id=self.business_id,
+                channel="email",
+                value=email,
+                source="website_research",
+                source_url=source_url,
+                verified=False,
+            )
 
     def get_page_map(self) -> dict[str, PageInspection]:
         return {p.url: p for p in self.pages}

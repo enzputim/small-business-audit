@@ -23,15 +23,9 @@ from typing import Any, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .ai_errors import AIError, AIQuotaDeferred
+from .ai_governor import execute_governed
 from .config import CONFIG
-
-
-class AIError(Exception):
-    """Raised when an AI provider cannot produce a usable result."""
-
-    def __init__(self, message: str, *, retryable: bool = False):
-        super().__init__(message)
-        self.retryable = retryable
 
 
 @dataclass
@@ -49,6 +43,7 @@ class AIResponse:
 class UsageSnapshot:
     cost_this_business: float = 0.0
     cost_today: float = 0.0
+    day: str = ""
 
 
 # --------------------------------------------------------------------------- #
@@ -139,6 +134,13 @@ def _validate_schema(instance: Any, schema: dict, path: str = "$") -> None:
     if isinstance(instance, str):
         if "minLength" in schema and len(instance) < schema["minLength"]:
             raise AIError(f"Schema validation failed at {path}: string shorter than minLength")
+        if "maxLength" in schema and len(instance) > schema["maxLength"]:
+            raise AIError(f"Schema validation failed at {path}: string longer than maxLength")
+    if isinstance(instance, (int, float)) and not isinstance(instance, bool):
+        if "minimum" in schema and instance < schema["minimum"]:
+            raise AIError(f"Schema validation failed at {path}: value below minimum")
+        if "maximum" in schema and instance > schema["maximum"]:
+            raise AIError(f"Schema validation failed at {path}: value above maximum")
     if schema_type == "object" and isinstance(instance, dict):
         for prop in schema.get("required", []):
             if prop not in instance:
@@ -250,7 +252,13 @@ def _log_usage(
         tokens_in, tokens_out = 0, 0
     if cost_usd is None:
         cost_usd = _compute_cost(tokens_in, tokens_out)
+    today = datetime.now(timezone.utc).date().isoformat()
     snap = _usage.setdefault(business_id, UsageSnapshot())
+    if snap.day != today:
+        # Counters are daily; never let an in-memory snapshot leak across days.
+        snap.cost_this_business = 0.0
+        snap.cost_today = 0.0
+        snap.day = today
     snap.cost_this_business += cost_usd
     snap.cost_today += cost_usd
     if not business_id:
@@ -274,23 +282,28 @@ def _log_usage(
 def check_budget(business_id: str) -> bool:
     """Return False if the per-business (today) or daily AI budget is exceeded."""
     today = _today_start_iso()
+    today_date = datetime.now(timezone.utc).date().isoformat()
     business_cost = 0.0
     daily_cost = 0.0
+    persisted = False
     try:
         from .repositories import get_ai_cost_for_business, get_ai_cost_since
         business_cost = get_ai_cost_for_business(business_id, today) if business_id else 0.0
         daily_cost = get_ai_cost_since(today)
+        persisted = True
     except Exception:
         snap = _usage.get(business_id, UsageSnapshot())
         business_cost = snap.cost_this_business
         daily_cost = sum(s.cost_today for s in _usage.values())
-    if CONFIG.ai_max_cost_per_business <= 0:
+    if persisted:
+        # Usage recorded before a business exists (e.g. prospect scoring) has no
+        # FK target, so it is kept in memory only; include it in the daily total.
+        unscoped = _usage.get("")
+        if unscoped and unscoped.day == today_date:
+            daily_cost += unscoped.cost_today
+    if CONFIG.ai_max_cost_per_business > 0 and business_cost >= CONFIG.ai_max_cost_per_business:
         return False
-    if CONFIG.ai_max_daily_budget <= 0:
-        return False
-    if business_cost >= CONFIG.ai_max_cost_per_business:
-        return False
-    if daily_cost >= CONFIG.ai_max_daily_budget:
+    if CONFIG.ai_max_daily_budget > 0 and daily_cost >= CONFIG.ai_max_daily_budget:
         return False
     return True
 
@@ -309,7 +322,55 @@ def get_usage_snapshot() -> dict:
 # Provider base
 # --------------------------------------------------------------------------- #
 class AIProvider(ABC):
+    """Provider interface.
+
+    Concrete providers implement ``_generate_raw`` for exactly one HTTP attempt
+    (or deterministic mock response). ``generate_json``/``generate_text`` are
+    the governed entry points and must be used by callers so every request is
+    accounted for by the request governor.
+    """
+
+    def _prepare_json_prompt(self, prompt: str, schema: dict) -> str:
+        return _prompt_with_schema(prompt, schema)
+
+    def _prepare_text_prompt(self, prompt: str) -> str:
+        return prompt
+
+    def _model_for(self, stage: str) -> str:
+        return _select_model(stage)
+
+    def _record_success(
+        self, stage: str, business_id: str, response: AIResponse, prompt: str
+    ) -> None:
+        if response.tokens_in is None:
+            response.tokens_in = _estimate_tokens(prompt)
+        if response.tokens_out is None:
+            response.tokens_out = _estimate_tokens(response.text or "")
+        _log_usage(
+            stage, business_id, response.model, response.tokens_in,
+            response.tokens_out, response.duration_ms, cost_usd=response.cost_usd,
+        )
+
     @abstractmethod
+    def _generate_raw(
+        self,
+        *,
+        prompt: str,
+        model: str,
+        temperature: Optional[float],
+        max_tokens: Optional[int],
+        business_id: str,
+        stage: str,
+        schema: Optional[dict] = None,
+    ) -> AIResponse:
+        """Perform one provider request (no internal retry loop)."""
+        ...
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        ...
+
     def generate_json(
         self,
         *,
@@ -319,11 +380,30 @@ class AIProvider(ABC):
         business_id: str,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        job_id: Optional[str] = None,
     ) -> dict:
-        """Return a schema-validated JSON object from the model."""
-        ...
+        model = self._model_for(stage)
+        prepared = self._prepare_json_prompt(prompt, schema)
+        response = execute_governed(
+            provider_name=self.name,
+            model=model,
+            stage=stage,
+            business_id=business_id or "",
+            call_fn=lambda attempt: self._generate_raw(
+                prompt=prepared,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                business_id=business_id,
+                stage=stage,
+                schema=schema,
+            ),
+            job_id=job_id,
+        )
+        self._record_success(stage, business_id, response, prepared)
+        data = _extract_json(response.text)
+        return _validate_or_raise(data, schema)
 
-    @abstractmethod
     def generate_text(
         self,
         *,
@@ -332,13 +412,28 @@ class AIProvider(ABC):
         business_id: str,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        job_id: Optional[str] = None,
     ) -> str:
-        ...
-
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        ...
+        model = self._model_for(stage)
+        prepared = self._prepare_text_prompt(prompt)
+        response = execute_governed(
+            provider_name=self.name,
+            model=model,
+            stage=stage,
+            business_id=business_id or "",
+            call_fn=lambda attempt: self._generate_raw(
+                prompt=prepared,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                business_id=business_id,
+                stage=stage,
+                schema=None,
+            ),
+            job_id=job_id,
+        )
+        self._record_success(stage, business_id, response, prepared)
+        return response.text
 
 
 def _select_model(stage: str) -> str:
@@ -365,6 +460,30 @@ def _validate_or_raise(data: Any, schema: dict) -> dict:
     if not isinstance(data, dict):
         raise AIError("Expected JSON object from model")
     return data
+
+
+def _prompt_with_schema(prompt: str, schema: dict) -> str:
+    """Append the expected JSON Schema to a structured-output prompt.
+
+    The schema is trusted application data, not website content. Supplying it
+    explicitly is what makes "return JSON matching the schema" actionable for
+    smaller models that do not receive a separate response-format schema.
+    """
+    return (
+        prompt.rstrip()
+        + "\n\nReturn exactly one JSON object that matches this JSON Schema. "
+        "Do not wrap it in markdown fences or add commentary.\n"
+        + json.dumps(schema, ensure_ascii=False)
+    )
+
+
+def _strip_provider_prefix(model: str) -> str:
+    """Remove a routing prefix that is not part of the provider's model ID."""
+    value = (model or "").strip()
+    for prefix in ("openrouter/", "opencode/", "mock/"):
+        if value.startswith(prefix):
+            return value[len(prefix):]
+    return value
 
 
 def _resolve_opencode_password() -> str:
@@ -425,8 +544,18 @@ class OpenCodeProvider(AIProvider):
                 detail = e.read().decode(errors="ignore")[:200]
             except Exception:
                 detail = ""
-            retryable = e.code in (429, 500, 502, 503, 504)
-            raise AIError(f"OpenCode provider HTTP {e.code}: {detail}", retryable=retryable) from e
+            retry_after = None
+            try:
+                retry_after = e.headers.get("Retry-After") if e.headers else None
+            except Exception:
+                retry_after = None
+            retryable = e.code in (500, 502, 503, 504)
+            raise AIError(
+                f"OpenCode provider HTTP {e.code}: {detail}",
+                retryable=retryable,
+                http_status=e.code,
+                retry_after=retry_after,
+            ) from e
         except (URLError, TimeoutError, OSError) as e:
             raise AIError(f"OpenCode provider unreachable: {e}", retryable=True) from e
         try:
@@ -449,96 +578,43 @@ class OpenCodeProvider(AIProvider):
             usage = raw["usage"]
         tokens_in = usage.get("promptTokens") or usage.get("prompt_tokens") or usage.get("inputTokens")
         tokens_out = usage.get("completionTokens") or usage.get("completion_tokens") or usage.get("outputTokens")
-        if tokens_in is None:
-            tokens_in = None
         if tokens_out is None and text:
             tokens_out = _estimate_tokens(text)
+        cost = usage.get("cost", usage.get("cost_usd"))
+        try:
+            cost_usd = float(cost) if cost is not None else None
+        except (TypeError, ValueError):
+            cost_usd = None
         return AIResponse(
             text=str(text or ""),
             model=model,
             tokens_in=tokens_in,
             tokens_out=tokens_out,
+            cost_usd=cost_usd,
             duration_ms=None,
             raw=raw,
         )
 
-    def generate(
+    def _generate_raw(
         self,
         *,
         prompt: str,
-        model: Optional[str] = None,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        business_id: str = "",
+        model: str,
+        temperature: Optional[float],
+        max_tokens: Optional[int],
+        business_id: str,
+        stage: str,
+        schema: Optional[dict] = None,
     ) -> AIResponse:
-        if not check_budget(business_id):
-            raise AIError("AI budget exceeded before OpenCode request")
-        selected_model = model or CONFIG.ai_primary_model
         payload: dict[str, Any] = {
             "prompt": prompt,
-            "model": self._model_payload(selected_model),
+            "model": self._model_payload(model),
         }
-        attempts = max(1, CONFIG.ai_max_retries)
-        last_error: Optional[AIError] = None
-        for attempt in range(attempts):
-            start = time.time()
-            try:
-                raw = self._post(payload)
-                response = self._extract_response(raw, selected_model)
-                response.duration_ms = int((time.time() - start) * 1000)
-                return response
-            except AIError as exc:
-                last_error = exc
-                if not exc.retryable or attempt >= attempts - 1:
-                    raise
-                _sleep_backoff(attempt)
-        raise last_error or AIError("OpenCode provider failed")
-
-    def generate_json(
-        self,
-        *,
-        prompt: str,
-        schema: dict,
-        stage: str,
-        business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> dict:
-        model = _select_model(stage)
-        response = self.generate(
-            prompt=prompt,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            business_id=business_id,
-        )
-        if response.tokens_in is None:
-            response.tokens_in = _estimate_tokens(prompt)
-        _log_usage(stage, business_id, response.model, response.tokens_in, response.tokens_out, response.duration_ms)
-        data = _extract_json(response.text)
-        return _validate_or_raise(data, schema)
-
-    def generate_text(
-        self,
-        *,
-        prompt: str,
-        stage: str,
-        business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> str:
-        model = _select_model(stage)
-        response = self.generate(
-            prompt=prompt,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            business_id=business_id,
-        )
-        if response.tokens_in is None:
-            response.tokens_in = _estimate_tokens(prompt)
-        _log_usage(stage, business_id, response.model, response.tokens_in, response.tokens_out, response.duration_ms)
-        return response.text
+        start = time.time()
+        raw = self._post(payload)
+        response = self._extract_response(raw, model)
+        response.duration_ms = int((time.time() - start) * 1000)
+        return response
 
 
 class OpenRouterProvider(AIProvider):
@@ -556,22 +632,31 @@ class OpenRouterProvider(AIProvider):
     def name(self) -> str:
         return self._name
 
-    def generate(
+    def _generate_raw(
         self,
         *,
         prompt: str,
-        model: Optional[str] = None,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        business_id: str = "",
+        model: str,
+        temperature: Optional[float],
+        max_tokens: Optional[int],
+        business_id: str,
+        stage: str,
+        schema: Optional[dict] = None,
     ) -> AIResponse:
         if not self._key:
             raise AIError("OpenRouter API key not configured")
         if not check_budget(business_id):
             raise AIError("AI budget exceeded before OpenRouter request")
-        selected_model = model or CONFIG.ai_primary_model
-        if "/" in selected_model and selected_model.split("/", 1)[0] in ("opencode", "mock"):
-            selected_model = selected_model.split("/", 1)[1]
+        selected_model = _strip_provider_prefix(model or CONFIG.ai_primary_model)
+        if (
+            CONFIG.ai_max_cost_per_business <= 0
+            and CONFIG.ai_max_daily_budget <= 0
+            and not selected_model.endswith(":free")
+        ):
+            raise AIError(
+                "Refusing a non-free OpenRouter model while both AI budget caps "
+                "are unlimited (0); configure a positive cap first"
+            )
         payload: dict[str, Any] = {
             "model": selected_model,
             "messages": [{"role": "user", "content": prompt}],
@@ -580,6 +665,9 @@ class OpenRouterProvider(AIProvider):
             payload["temperature"] = temperature
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        reasoning_effort = (CONFIG.ai_reasoning_effort or "").strip().lower()
+        if reasoning_effort in ("low", "medium", "high"):
+            payload["reasoning"] = {"effort": reasoning_effort}
         data = json.dumps(payload).encode("utf-8")
         headers = {
             "Authorization": f"Bearer {self._key}",
@@ -587,102 +675,64 @@ class OpenRouterProvider(AIProvider):
             "HTTP-Referer": "https://github.com/enzputim/small-business-audit",
             "X-Title": "Small Business Website Audit",
         }
-        attempts = max(1, CONFIG.ai_max_retries)
-        last_error: Optional[AIError] = None
-        for attempt in range(attempts):
-            start = time.time()
-            req = Request(self._base + "/chat/completions", data=data, headers=headers)
+        start = time.time()
+        req = Request(self._base + "/chat/completions", data=data, headers=headers)
+        try:
+            with urlopen(req, timeout=CONFIG.ai_timeout_seconds) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except HTTPError as e:
+            detail = ""
             try:
-                with urlopen(req, timeout=CONFIG.ai_timeout_seconds) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                duration_ms = int((time.time() - start) * 1000)
-                choice = (body.get("choices") or [{}])[0]
-                message = choice.get("message", {}) if isinstance(choice, dict) else {}
-                usage = body.get("usage", {}) if isinstance(body, dict) else {}
-                tokens_in = usage.get("prompt_tokens")
-                tokens_out = usage.get("completion_tokens")
-                if tokens_in is None:
-                    tokens_in = _estimate_tokens(prompt)
-                if tokens_out is None:
-                    tokens_out = _estimate_tokens(str(message.get("content") or ""))
-                return AIResponse(
-                    text=str(message.get("content") or ""),
-                    model=selected_model,
-                    tokens_in=tokens_in,
-                    tokens_out=tokens_out,
-                    duration_ms=duration_ms,
-                    raw=body,
-                )
-            except HTTPError as e:
+                detail = e.read().decode(errors="ignore")[:200]
+            except Exception:
                 detail = ""
-                try:
-                    detail = e.read().decode(errors="ignore")[:200]
-                except Exception:
-                    detail = ""
-                retryable = e.code in (429, 500, 502, 503, 504)
-                last_error = AIError(
-                    f"OpenRouter HTTP {e.code}: {detail}", retryable=retryable
-                )
-                if not retryable or attempt >= attempts - 1:
-                    raise last_error from e
-                _sleep_backoff(attempt)
-            except (URLError, TimeoutError, OSError) as e:
-                last_error = AIError(f"OpenRouter unreachable: {e}", retryable=True)
-                if attempt >= attempts - 1:
-                    raise last_error from e
-                _sleep_backoff(attempt)
-            except json.JSONDecodeError as e:
-                raise AIError(f"OpenRouter returned invalid JSON: {e}") from e
-        raise last_error or AIError("OpenRouter request failed")
-
-    def generate_json(
-        self,
-        *,
-        prompt: str,
-        schema: dict,
-        stage: str,
-        business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> dict:
-        model = _select_model(stage)
-        response = self.generate(
-            prompt=prompt,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            business_id=business_id,
+            retry_after = None
+            try:
+                retry_after = e.headers.get("Retry-After") if e.headers else None
+            except Exception:
+                retry_after = None
+            raise AIError(
+                f"OpenRouter HTTP {e.code}: {detail}",
+                retryable=e.code in (500, 502, 503, 504),
+                http_status=e.code,
+                retry_after=retry_after,
+            ) from e
+        except (URLError, TimeoutError, OSError) as e:
+            raise AIError(f"OpenRouter unreachable: {e}", retryable=True) from e
+        except json.JSONDecodeError as e:
+            raise AIError(f"OpenRouter returned invalid JSON: {e}") from e
+        duration_ms = int((time.time() - start) * 1000)
+        choice = (body.get("choices") or [{}])[0]
+        message = choice.get("message", {}) if isinstance(choice, dict) else {}
+        usage = body.get("usage", {}) if isinstance(body, dict) else {}
+        tokens_in = usage.get("prompt_tokens")
+        tokens_out = usage.get("completion_tokens")
+        if tokens_in is None:
+            tokens_in = _estimate_tokens(prompt)
+        if tokens_out is None:
+            tokens_out = _estimate_tokens(str(message.get("content") or ""))
+        cost = usage.get("cost")
+        try:
+            cost_usd = float(cost) if cost is not None else None
+        except (TypeError, ValueError):
+            cost_usd = None
+        return AIResponse(
+            text=str(message.get("content") or ""),
+            model=selected_model,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            cost_usd=cost_usd,
+            duration_ms=duration_ms,
+            raw=body,
         )
-        _log_usage(stage, business_id, response.model, response.tokens_in, response.tokens_out, response.duration_ms)
-        data = _extract_json(response.text)
-        return _validate_or_raise(data, schema)
-
-    def generate_text(
-        self,
-        *,
-        prompt: str,
-        stage: str,
-        business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> str:
-        model = _select_model(stage)
-        response = self.generate(
-            prompt=prompt,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            business_id=business_id,
-        )
-        _log_usage(stage, business_id, response.model, response.tokens_in, response.tokens_out, response.duration_ms)
-        return response.text
 
 
 class MockProvider(AIProvider):
     """Deterministic mock for tests. Never used in production runs.
 
     Returns only explicitly configured responses. If a response is not
-    configured it raises AIError rather than inventing content.
+    configured it raises AIError rather than inventing content. Mock calls are
+    still routed through the request governor so accounting can be tested.
     """
 
     def __init__(self, responses: Optional[dict[str, Any]] = None) -> None:
@@ -693,51 +743,40 @@ class MockProvider(AIProvider):
     def name(self) -> str:
         return self._name
 
-    def generate_json(
+    def _prepare_json_prompt(self, prompt: str, schema: dict) -> str:
+        return prompt
+
+    def _generate_raw(
         self,
         *,
         prompt: str,
-        schema: dict,
-        stage: str,
+        model: str,
+        temperature: Optional[float],
+        max_tokens: Optional[int],
         business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> dict:
+        stage: str,
+        schema: Optional[dict] = None,
+    ) -> AIResponse:
         key = f"{stage}:{business_id}"
         if key not in self._responses:
             raise AIError(f"No mock response configured for {key}")
         data = self._responses[key]
         if callable(data):
             data = data(prompt=prompt, schema=schema, stage=stage, business_id=business_id)
-        data = _validate_or_raise(data, schema)
-        _log_usage(
-            stage, business_id, "mock",
-            _estimate_tokens(prompt), _estimate_tokens(json.dumps(data)),
-            0, cost_usd=0.0,
+        if schema is not None:
+            text = json.dumps(data)
+        else:
+            if not isinstance(data, str):
+                raise AIError(f"Mock response for {key} is not text")
+            text = data
+        return AIResponse(
+            text=text,
+            model="mock",
+            tokens_in=_estimate_tokens(prompt),
+            tokens_out=_estimate_tokens(text),
+            cost_usd=0.0,
+            duration_ms=0,
         )
-        return data
-
-    def generate_text(
-        self,
-        *,
-        prompt: str,
-        stage: str,
-        business_id: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ) -> str:
-        key = f"{stage}:{business_id}"
-        if key not in self._responses:
-            raise AIError(f"No mock response configured for {key}")
-        value = self._responses[key]
-        if not isinstance(value, str):
-            raise AIError(f"Mock response for {key} is not text")
-        _log_usage(
-            stage, business_id, "mock",
-            _estimate_tokens(prompt), _estimate_tokens(value),
-            0, cost_usd=0.0,
-        )
-        return value
 
 
 def get_provider() -> AIProvider:

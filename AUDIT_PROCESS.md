@@ -98,11 +98,14 @@ Standardised 3-page A4 layout (Georgia, per-business accent colour):
 - **Eyebrow**: `WEBSITE CUSTOMER-JOURNEY REVIEW`
 - **H1**: Business name
 - **Meta line**: `Website reviewed: [url] | Focus: [3-issue summary]`
+- **Snapshot identity**: PDFs are generated from the immutable audit snapshot
+  and include the reviewed date and snapshot ID; rejected findings are never
+  included
 - **Intro**: 1 paragraph — perspective taken, what was found
 - **Three numbered H2 issues**, each with H3 subsections: `What's the issue?` / `Why it matters` / `What I recommend` / `Alternative`
 - **Callout boxes** (optional): suggested copy, tables, or bullet summaries
 - **Summary H2**: 1 paragraph tying the three fixes together
-- **Footer**: `Prepared by Enzo | enzputim@gmail.com` + page X of 3
+- **Footer**: page X of 3 (no personal name or email)
 - **Left accent bar** on page 1 running full height
 
 ---
@@ -117,3 +120,61 @@ Standardised 3-page A4 layout (Georgia, per-business accent colour):
 - [ ] Owner couldn't reasonably say "we already have that"?
 - [ ] No invented prices, hours, policies, metrics, or financial claims?
 - [ ] Observed facts separated from interpretations?
+
+---
+
+## 10. Discovery and Outreach Review
+
+- Discovery is not restricted by place or industry when `AUDIT_COUNTRIES`,
+  `AUDIT_CITIES`, and `AUDIT_INDUSTRIES` are unset. Candidate websites are still
+  gated by deterministic qualification/preflight: plausible small/independent
+  business, real website, and a usable public email (no placeholders/chain/spam).
+- Request caps are enforced by the governor (`AUDIT_AI_DAILY_REQUEST_LIMIT`
+  default 50, `AUDIT_AI_MAX_REQUESTS_PER_BUSINESS` default 7). Dollar cost caps
+  are optional and may be set to 0 for free models.
+
+## 11. Dashboard Review and Outreach
+
+- The local dashboard (`http://127.0.0.1:5000`) opens without a login on
+  loopback; POST actions remain CSRF-protected. LAN access requires the
+  configured/generated access token.
+- Each business has a dossier page showing profile/contact source, immutable
+  snapshot date when available, evidence links/quotes, up to three verified
+  fixes with review/recheck, drafts, actual sent email, PDFs, replies, and
+  conservative impact events.
+- The AI request panel shows today's request count against the cap, tokens/cost,
+  stage/status breakdown, last 429, circuit state/blocked-until, and sanitized
+  recent attempts. The queue panel shows deferred/blocked jobs with reasons and
+  next retry.
+- New outreach drafts are created ready for one-click sending. The daily
+  preparation mirrors reply drafts first (separate reply safety cap) and up to
+  the remaining daily cold allowance (default 3) of eligible initial drafts
+  into Gmail Drafts; skipped cold backlog waits for the next day. Mirrored
+  drafts and SMTP sends share a persisted stable Message-ID so Gmail edits and
+  Sent items match reliably.
+- A ready outreach draft is sent by one human click (**Send**) or **Send All
+  Ready**, subject to the daily cap and cold/reply caps. Nothing sends
+  automatically. Provider/SMTP acceptance is recorded as `accepted` and is never
+  claimed as delivery. One-click Send refreshes Gmail-edited content when
+  feasible and removes the Gmail mirror after acceptance (retrying cleanup on
+  sync if deletion fails).
+- **Sync Gmail (Inbox + Sent)** reads Sent first, records actual Gmail-sent
+  subject/body/recipient as `accepted` with source `gmail_sent_sync` (deduped by
+  Message-ID/custom header), and prevents a duplicate dashboard send. A mirror
+  deleted without sending is marked `missing` for manual decision and is not
+  recreated endlessly. Replies, do-not-contact, or bounces cancel unsent cold
+  mirrors.
+- Reply classification is rule-first: obvious request-PDF, unsubscribe/refusal,
+  out-of-office/auto-reply/bounce, and clear interest/decline replies use zero
+  AI. Only genuinely ambiguous replies make at most one counted AI request
+  within the daily cap; failures go to manual review instead of guessing.
+- A request-PDF reply reuses or generates a QA-passed snapshot PDF (zero AI,
+  zero live website recrawl), creates a threaded reply draft with the
+  attachment, and mirrors it into Gmail Drafts for one-click Send. Nothing
+  sends automatically. Any inbound reply stops future cold outreach and cancels
+  unsent cold drafts/mirrors for that business.
+- Observed replies and bounces create conservative impact events; manual tags
+  are labelled `source=manual`; "implemented" is never inferred from an email
+  without clear evidence. Dossiers can be exported as JSON or Markdown under
+  `private/dossiers/` only.
+- Reject/skip remains available for drafts the reviewer does not want to send.

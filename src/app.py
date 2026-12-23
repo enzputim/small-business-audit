@@ -11,6 +11,8 @@ Usage:
   python3 -m src.app outreach <business_id> <fix_id>  # draft and queue outreach for approval
   python3 -m src.app pdf <business_id>             # generate + QA a business-specific audit PDF
   python3 -m src.app sync-inbox           # synchronise and classify incoming replies
+  python3 -m src.app sync-sent            # read-only Gmail Sent sync (records actual sent content)
+  python3 -m src.app prepare-drafts       # mirror reply drafts + up to cold cap into Gmail Drafts
   python3 -m src.app schedule             # show authoritative scheduling config (cron)
   python3 -m src.app backup               # create a consistent timestamped DB backup
   python3 -m src.app restore <path>       # validate and restore DB from a backup
@@ -34,7 +36,9 @@ from .outreach import (
     count_sent_today,
     draft_outreach,
     list_awaiting_approval,
+    prepare_morning_drafts,
     submit_for_approval,
+    sync_sent_messages,
 )
 from .conversations import sync_inbox
 from .pdf import generate_audit_pdf, qa_pdf
@@ -92,21 +96,41 @@ def cmd_research(business_id: str) -> None:
     print(f"Inspected {research.pages_inspected} pages. {research.summary}")
 
 
-def cmd_qc(business_id: str) -> None:
+def cmd_qc(business_id: str, force: bool = False) -> None:
     biz = get_business(business_id)
     if not biz:
         print(f"Unknown business {business_id}")
         return
     qc = QualityControl(business_id)
-    result = qc.run_full_pipeline(biz["website"], reuse_research=True)
+    result = qc.run_full_pipeline(biz["website"], reuse_research=True, force=force)
     print(f"QC for {biz['name']}: {result['pages_inspected']} pages, "
           f"{result['candidate_issues']} candidate issues, "
           f"{result['fixes_drafted']} fixes drafted, "
           f"{result['fixes_approved']} approved ({result['status']})")
+    if result.get("reason"):
+        print("Note:", result["reason"])
     if result.get("errors"):
         print("Errors:", result["errors"])
     if result.get("stage_warnings"):
         print("Warnings:", result["stage_warnings"])
+
+
+def cmd_process_queue() -> None:
+    from .jobs import enqueue_researched_jobs, process_audit_jobs
+
+    enqueued = enqueue_researched_jobs(limit=None)
+    processed = process_audit_jobs(limit=CONFIG.max_audit_jobs_per_run)
+    print(f"Enqueued {len(enqueued['enqueued'])} audit job(s); "
+          f"{len(enqueued['existing'])} already active.")
+    print(f"Processed {processed['processed']} job(s): "
+          f"{processed['completed_count']} completed, "
+          f"{processed['deferred_count']} deferred, "
+          f"{processed['blocked_count']} blocked.")
+    print(f"Queue: {processed['queue']}")
+    if processed.get("stopped_due_to_deferral"):
+        print("Stopped early because work was deferred (quota/rate-limit/transient fetch).")
+    for err in processed.get("errors", []):
+        print("Error:", err)
 
 
 def cmd_outreach(business_id: str, fix_id: str) -> None:
@@ -126,7 +150,7 @@ def cmd_outreach(business_id: str, fix_id: str) -> None:
     print(f"  To: {draft.recipient or '(no recipient resolved)'}")
     print(f"  Subject: {draft.subject}")
     print(draft.body[:400])
-    print("Approve in the dashboard; sending is a separate explicit action.")
+    print("Ready in the dashboard; one-click Send records your decision and delivers once.")
 
 
 def cmd_pdf(business_id: str) -> None:
@@ -158,6 +182,40 @@ def cmd_sync_inbox() -> None:
         print(f"  {c['sender']}: {c['classification']} ({c['confidence']})")
 
 
+def cmd_sync_sent() -> None:
+    result = sync_sent_messages()
+    if result.get("status") == "not_configured":
+        print("Sent sync: provider not configured (no Sent sync performed)")
+        return
+    if result.get("error"):
+        print(f"Sent sync error: {result['error']}")
+        return
+    print(
+        f"Sent sync: {result.get('synced', 0)} newly matched, "
+        f"{result.get('duplicates', 0)} duplicate(s), "
+        f"{result.get('unmatched', 0)} unmatched, "
+        f"{result.get('missing', 0)} missing mirror(s) "
+        "(accepted; delivery not confirmed)"
+    )
+    for err in result.get("errors") or []:
+        print("  Error:", err)
+
+
+def cmd_prepare_drafts() -> None:
+    result = prepare_morning_drafts()
+    if result.get("status") == "not_configured":
+        print("Draft mirror: provider not configured; drafts remain ready in the dashboard")
+        return
+    print(
+        f"Draft mirror: {result.get('reply_mirrored', 0)} reply, "
+        f"{result.get('cold_mirrored', 0)} cold mirrored; "
+        f"cold remaining {result.get('cold_remaining_after')}; "
+        f"skipped over cold cap {result.get('skipped_cold_cap', 0)}"
+    )
+    for err in result.get("errors") or []:
+        print("  Error:", err)
+
+
 def cmd_dashboard() -> None:
     counts = get_dashboard_counts()
     print("=== Small-Business Audit Dashboard ===")
@@ -165,6 +223,57 @@ def cmd_dashboard() -> None:
         print(f"  {key}: {value}")
     print(f"\nPending outreach approvals: {len(list_awaiting_approval())}")
     print(f"Messages provider-accepted today (not delivery): {count_sent_today()}")
+
+
+def cmd_requests() -> None:
+    from .ai_governor import next_reset_iso, today_start_iso
+    from .repositories import (
+        get_ai_circuit_state,
+        get_ai_request_counts_today,
+        get_ai_requests_by_stage_status,
+        get_recent_ai_attempts,
+    )
+
+    today = today_start_iso()
+    counts = get_ai_request_counts_today(today)
+    print("=== AI Request Usage (today, UTC) ===")
+    print(
+        f"Counted requests: {counts['requests_counted']} / "
+        f"daily cap {CONFIG.ai_daily_request_limit} "
+        f"(per-business cap {CONFIG.ai_max_requests_per_business})"
+    )
+    print(f"By status: {counts['by_status']}")
+    print(
+        f"Tokens in/out: {counts['tokens_in']}/{counts['tokens_out']} · "
+        f"cost USD {counts['cost_usd']:.4f}"
+    )
+    print("\nBy stage/status (today):")
+    for row in get_ai_requests_by_stage_status(today):
+        print(f"  {row['stage']:20s} {row['status']:10s} {row['c']}")
+    last_429 = counts.get("last_429")
+    if last_429:
+        print(
+            f"\nLast 429: {last_429.get('started_at')} stage={last_429.get('stage')} "
+            f"provider={last_429.get('provider')} retry_after={last_429.get('retry_after')}"
+        )
+    else:
+        print("\nLast 429: none")
+    circuits = get_ai_circuit_state()
+    print(f"\nCircuit state (next reset {next_reset_iso()}):")
+    if not circuits:
+        print("  (no circuit records)")
+    for c in circuits:
+        state = "OPEN" if c.get("is_open") else "closed"
+        print(
+            f"  {c.get('provider')}/{c.get('model') or '*'}: {state} "
+            f"until={c.get('open_until')} reason={str(c.get('reason') or '')[:80]}"
+        )
+    print("\nRecent sanitized attempts:")
+    for a in get_recent_ai_attempts(15):
+        print(
+            f"  {a.get('started_at')} {a.get('stage')} {a.get('status')} "
+            f"http={a.get('http_status')} business={a.get('business_id') or '-'}"
+        )
 
 
 def cmd_schedule() -> None:
@@ -216,7 +325,6 @@ def cmd_web() -> None:
     host = CONFIG.dashboard_host
     port = CONFIG.dashboard_port
     print(f"Starting dashboard at http://{host}:{port}")
-    print("Sign in with the dashboard token (AUDIT_DASHBOARD_TOKEN or private/.dashboard_token).")
     print("Press Ctrl+C to stop.")
     run_web()
 
@@ -248,8 +356,10 @@ def main(argv: Optional[list] = None) -> int:
             cmd_research(args[0])
         elif command == "qc":
             if not args:
-                print("Usage: qc <business_id>"); return 1
-            cmd_qc(args[0])
+                print("Usage: qc <business_id> [--force]"); return 1
+            cmd_qc(args[0], force=("--force" in args[1:]))
+        elif command == "process-queue":
+            cmd_process_queue()
         elif command == "outreach":
             if len(args) < 2:
                 print("Usage: outreach <business_id> <fix_id>"); return 1
@@ -260,8 +370,14 @@ def main(argv: Optional[list] = None) -> int:
             cmd_pdf(args[0])
         elif command == "sync-inbox":
             cmd_sync_inbox()
+        elif command == "sync-sent":
+            cmd_sync_sent()
+        elif command == "prepare-drafts":
+            cmd_prepare_drafts()
         elif command == "dashboard":
             cmd_dashboard()
+        elif command == "requests":
+            cmd_requests()
         elif command == "schedule":
             cmd_schedule()
         elif command == "backup":

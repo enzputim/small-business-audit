@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -28,18 +29,21 @@ from .net import FetchResult, safe_get
 from .repositories import (
     add_attachment,
     add_generated_audit,
+    get_audit_snapshot,
     get_business,
     get_candidate_issue,
     get_evidence,
     get_fix_recommendations,
     get_generated_audit,
     get_generated_audits_for_business,
+    get_latest_audit_snapshot,
     get_latest_page_content,
     get_next_audit_version,
     get_pages_for_business,
     record_event,
     update_generated_audit_status,
 )
+from .snapshots import parse_snapshot_content
 
 ACCENT_COLOURS = {
     "Bob's Canvas Shop": "#1D4E68",
@@ -69,6 +73,33 @@ def _accent_for(business_name: str) -> str:
 
 def _escape(text: Optional[str]) -> str:
     return escape(text or "")
+
+
+_CJK_FONT_CANDIDATES = (
+    "/mnt/shared/fonts/notocjk/NotoSansCJK-Regular.ttc",
+    "/mnt/chromeos/fonts/notocjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansJP-Regular.otf",
+)
+
+
+def _cjk_font_face_css() -> str:
+    """Return an @font-face rule for a local CJK font when one is installed.
+
+    Audit PDFs can quote non-Latin text and URLs from the business website.
+    Without a CJK fallback those glyphs render as empty boxes even though the
+    underlying PDF text is correct.
+    """
+    for candidate in _CJK_FONT_CANDIDATES:
+        path = Path(candidate)
+        if path.is_file():
+            return (
+                '@font-face { font-family: "AuditCJK"; '
+                f'src: url("file://{path.as_posix()}"); }}'
+            )
+    return ""
 
 
 def _fmt_date(value: Optional[str]) -> str:
@@ -165,31 +196,63 @@ def build_audit_html(
     version: int = 1,
     revalidation: Optional[dict] = None,
     evidence_snapshot_id: Optional[str] = None,
+    snapshot: Optional[dict] = None,
 ) -> tuple[str, str]:
     """Build HTML + accent colour for the business-specific audit.
 
-    Requires at least one approved recommendation. Returns (html, accent_colour).
+    Requires at least one approved recommendation. When an immutable snapshot
+    is supplied, the profile, fixes, evidence and review date are rendered from
+    that snapshot (no live fetch and no mutable-DB substitution). Returns
+    (html, accent_colour).
     """
-    biz = get_business(business_id)
+    snapshot_content = parse_snapshot_content(snapshot) if snapshot else {}
+    snapshot_profile = snapshot_content.get("profile") or {}
+    biz = get_business(business_id) or snapshot_profile
     if not biz:
         raise ValueError(f"Unknown business {business_id}")
 
-    name = biz["name"]
-    website = biz["website"]
+    name = snapshot_profile.get("name") or biz.get("name") or ""
+    website = snapshot_profile.get("website") or biz.get("website") or ""
     accent = _accent_for(name)
-    selected = _selected_fixes(business_id)
+    snapshot_fixes = []
+    for entry in snapshot_content.get("fixes") or []:
+        item = dict(entry)
+        item["id"] = entry.get("fix_id") or entry.get("id")
+        snapshot_fixes.append(item)
+    if snapshot_fixes:
+        selected = snapshot_fixes
+    else:
+        selected = _selected_fixes(business_id)
     if not selected:
         raise ValueError(
             "No approved fixes exist for this business; generate the PDF only "
             "after quality control has approved recommendations."
         )
     if not evidence_snapshot_id:
-        evidence_snapshot_id = _evidence_snapshot_id(business_id, biz, selected)
+        if snapshot:
+            evidence_snapshot_id = snapshot.get("content_sha256") or ""
+        else:
+            evidence_snapshot_id = _evidence_snapshot_id(business_id, biz, selected)
     pages_by_id = {p["id"]: p for p in get_pages_for_business(business_id)}
+    reviewed_at = (snapshot or {}).get("reviewed_at") or _now()
+    snapshot_identity_html = ""
+    snapshot_note_html = ""
+    if snapshot:
+        snapshot_identity_html = (
+            f"<p><b>Audit snapshot:</b> {_escape(snapshot.get('id') or '')} · "
+            f"reviewed {_escape(_fmt_date(reviewed_at))}</p>"
+        )
+        snapshot_note_html = (
+            f" Audit snapshot: {_escape(snapshot.get('id') or '')} "
+            f"(reviewed {_escape(_fmt_date(reviewed_at))})."
+        )
 
     issue_blocks = []
     for i, fix in enumerate(selected, 1):
-        trace = _evidence_for_fix(fix, pages_by_id)
+        if snapshot_fixes and isinstance(fix.get("evidence"), dict):
+            trace = fix.get("evidence") or {}
+        else:
+            trace = _evidence_for_fix(fix, pages_by_id)
         issue = trace["issue"] or {}
         evidence = trace["evidence"] or {}
         page = trace["page"] or {}
@@ -266,17 +329,12 @@ def build_audit_html(
 <head>
 <meta charset="utf-8">
 <style>
+  {_cjk_font_face_css()}
   @page {{
     size: A4;
     margin: 16mm 15mm 16mm 15mm;
-    @bottom-left {{
-      content: "Business-specific website audit · Private report · v{version}";
-      font-family: "DejaVu Sans", sans-serif; font-size: 7pt; color: #6b7280;
-    }}
-    @bottom-right {{
-      content: counter(page) " of " counter(pages);
-      font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #14213d; font-weight: bold;
-    }}
+    @bottom-left {{ content: none; }}
+    @bottom-right {{ content: none; }}
   }}
   @page cover {{
     margin: 0;
@@ -284,8 +342,8 @@ def build_audit_html(
     @bottom-right {{ content: none; }}
   }}
   * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: "Georgia", "DejaVu Serif", serif; color: #1f2937; line-height: 1.5; }}
-  h1, h2, h3, h4 {{ font-family: "DejaVu Sans", Arial, sans-serif; }}
+  body {{ margin: 0; font-family: "Georgia", "DejaVu Serif", "AuditCJK", serif; color: #1f2937; line-height: 1.5; }}
+  h1, h2, h3, h4 {{ font-family: "DejaVu Sans", Arial, "AuditCJK", sans-serif; }}
   p {{ margin: 0 0 0.65em; }}
   a {{ color: {accent}; text-decoration: none; border-bottom: 0.5pt solid #c7b88f; }}
 
@@ -329,7 +387,8 @@ def build_audit_html(
   <h1>{_escape(name)}</h1>
   <div class="meta">
     <p><b>Website reviewed:</b> {_escape(website)}</p>
-    <p><b>Review date:</b> {_fmt_date(_now())}</p>
+    <p><b>Review date:</b> {_escape(_fmt_date(reviewed_at))}</p>
+    {snapshot_identity_html}
     <p><b>Focus:</b> Customer-journey issues and practical fixes</p>
     <p><b>Report version:</b> v{version}</p>
   </div>
@@ -352,7 +411,7 @@ def build_audit_html(
     like to discuss any of these, or would like help implementing them, please get in touch.
   </p>
   <p class="note" style="margin-top:8mm;">This is a business-specific audit, not a generic template.
-  Evidence snapshot: {_escape(evidence_snapshot_id)}.</p>
+  Evidence snapshot: {_escape(evidence_snapshot_id)}.{snapshot_note_html}</p>
 </section>
 
 </body>
@@ -505,7 +564,11 @@ def revalidate_business_evidence(
 
 
 def _safe_filename_part(name: str) -> str:
-    cleaned = re.sub(r"[^A-Za-z0-9 _-]+", "_", name or "").strip(" ._-")
+    # Transliterate accented characters (e.g. City Càphê -> City Caphe)
+    # instead of dropping them into underscores.
+    normalised = unicodedata.normalize("NFKD", name or "")
+    ascii_name = normalised.encode("ascii", "ignore").decode("ascii")
+    cleaned = re.sub(r"[^A-Za-z0-9 _-]+", "_", ascii_name).strip(" ._-")
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned[:80] or "business"
 
@@ -556,10 +619,21 @@ def generate_audit_pdf(
     ``revalidate_first=False`` or ``AUDIT_PDF_REVALIDATE=false``). Unreachable
     evidence blocks generation so a stale report is never sent.
     """
-    biz = get_business(business_id)
+    snapshot = (
+        get_latest_audit_snapshot(business_id)
+        if getattr(CONFIG, "pdf_from_snapshot", True)
+        else None
+    )
+    snapshot_content = parse_snapshot_content(snapshot) if snapshot else {}
+    snapshot_profile = snapshot_content.get("profile") or {}
+    snapshot_fixes = snapshot_content.get("fixes") or []
+    biz = get_business(business_id) or (snapshot_profile or None)
     if not biz:
         raise ValueError(f"Unknown business {business_id}")
-    selected = _selected_fixes(business_id)
+    if snapshot_fixes:
+        selected = snapshot_fixes
+    else:
+        selected = _selected_fixes(business_id)
     if not selected:
         raise ValueError(
             "No approved fixes exist for this business; refusing to generate a "
@@ -575,7 +649,7 @@ def generate_audit_pdf(
         if not revalidation.get("ok"):
             record_event(
                 "pdf.revalidate_failed",
-                f"Revalidation failed for {biz['name']}: {revalidation.get('error')}",
+                f"Revalidation failed for {biz.get('name')}: {revalidation.get('error')}",
                 entity_type="business", entity_id=business_id,
             )
             raise RuntimeError(
@@ -583,7 +657,7 @@ def generate_audit_pdf(
             )
         record_event(
             "pdf.revalidated",
-            f"Revalidated {len(revalidation.get('pages', []))} page(s) for {biz['name']}",
+            f"Revalidated {len(revalidation.get('pages', []))} page(s) for {biz.get('name')}",
             entity_type="business", entity_id=business_id,
         )
         if research_run_id is None:
@@ -591,18 +665,34 @@ def generate_audit_pdf(
             latest = get_latest_research_run(business_id)
             research_run_id = latest["id"] if latest else None
 
-    if version is None:
-        chosen_version, output_path = _choose_version_and_path(business_id, biz["name"], None)
-    else:
-        chosen_version, output_path = _choose_version_and_path(business_id, biz["name"], version)
+    if research_run_id is None and snapshot:
+        research_run_id = (
+            snapshot.get("research_run_id")
+            or snapshot_content.get("research_run_id")
+        )
 
-    snapshot_id = _evidence_snapshot_id(business_id, biz, selected)
+    if version is None:
+        chosen_version, output_path = _choose_version_and_path(
+            business_id, biz.get("name") or "business", None
+        )
+    else:
+        chosen_version, output_path = _choose_version_and_path(
+            business_id, biz.get("name") or "business", version
+        )
+
+    used_snapshot = snapshot if snapshot_fixes else None
+    snapshot_id = snapshot.get("id") if used_snapshot else None
+    if used_snapshot:
+        evidence_snapshot_id = used_snapshot.get("content_sha256") or ""
+    else:
+        evidence_snapshot_id = _evidence_snapshot_id(business_id, biz, selected)
     html_doc, _accent = build_audit_html(
         business_id=business_id,
         research_run_id=research_run_id,
         version=chosen_version,
         revalidation=revalidation,
-        evidence_snapshot_id=snapshot_id,
+        evidence_snapshot_id=evidence_snapshot_id,
+        snapshot=used_snapshot,
     )
 
     # Render to a temporary path first, then atomically publish (never overwrite).
@@ -626,7 +716,8 @@ def generate_audit_pdf(
         version=chosen_version,
         file_path=str(output_path),
         status="draft",
-        evidence_snapshot_id=snapshot_id,
+        evidence_snapshot_id=evidence_snapshot_id,
+        audit_snapshot_id=snapshot_id,
     )
     add_attachment(
         business_id=business_id,
@@ -638,7 +729,7 @@ def generate_audit_pdf(
     qa = qa_pdf(audit_id)
     record_event(
         "pdf.generated" if qa.get("ok") else "pdf.qa_failed",
-        f"Generated audit PDF v{chosen_version} for {biz['name']} (QA {'PASS' if qa.get('ok') else 'FAIL'})",
+        f"Generated audit PDF v{chosen_version} for {biz.get('name')} (QA {'PASS' if qa.get('ok') else 'FAIL'})",
         entity_type="business", entity_id=business_id,
     )
     return {
@@ -650,12 +741,71 @@ def generate_audit_pdf(
         "status": "qa_passed" if qa.get("ok") else "qa_failed",
         "qa": qa,
         "revalidation": revalidation,
-        "evidence_snapshot_id": snapshot_id,
+        "evidence_snapshot_id": evidence_snapshot_id,
+        "snapshot_id": snapshot_id,
+        "snapshot_reviewed_at": used_snapshot.get("reviewed_at") if used_snapshot else None,
+        "from_snapshot": bool(used_snapshot),
     }
 
 
+def find_or_generate_snapshot_pdf(business_id: str) -> dict:
+    """Return an existing QA-passed snapshot PDF or generate one (0 AI/fetch).
+
+    Reuses the latest QA-passed PDF tied to the latest immutable snapshot when
+    it still exists on disk; otherwise generates a versioned PDF from the
+    snapshot with ``revalidate_first=False`` (no live recrawl).
+    """
+    snapshot = get_latest_audit_snapshot(business_id)
+    if snapshot:
+        for audit in get_generated_audits_for_business(business_id):
+            if (
+                audit.get("status") == "qa_passed"
+                and audit.get("audit_snapshot_id") == snapshot.get("id")
+            ):
+                path = Path(audit.get("file_path") or "")
+                if path.exists() and path.is_file():
+                    return {
+                        "audit_id": audit["id"],
+                        "business_id": business_id,
+                        "version": audit.get("version"),
+                        "file_path": str(path),
+                        "filename": path.name,
+                        "status": "qa_passed",
+                        "qa": {"ok": True, "reused": True},
+                        "revalidation": None,
+                        "evidence_snapshot_id": snapshot.get("content_sha256"),
+                        "snapshot_id": snapshot.get("id"),
+                        "snapshot_reviewed_at": snapshot.get("reviewed_at"),
+                        "from_snapshot": True,
+                        "reused": True,
+                    }
+    return generate_audit_pdf(business_id=business_id, revalidate_first=False)
+
+
 def _norm_text(value: str) -> str:
-    return re.sub(r"\s+", " ", (value or "")).strip().lower()
+    text = value or ""
+    # PDF extractors can represent a hyphen at a line wrap as U+FFFE, and
+    # typographic dashes may differ from the stored ASCII text. Normalise those
+    # and strip zero-width markers before comparing content presence.
+    text = text.replace("\ufffe", "-").replace("\u00ad", "-")
+    text = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", text)
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _text_present(expected: str, full_text: str, compact_text: str) -> bool:
+    """Check expected text appears in extracted PDF text.
+
+    PDF text extraction can insert spaces between adjacent CJK glyphs (for
+    example "もっと見る" extracted as "もっと 見る"), so fall back to a
+    whitespace-insensitive comparison for content-presence checks.
+    """
+    norm = _norm_text(expected)
+    if not norm:
+        return False
+    if norm in full_text:
+        return True
+    return re.sub(r"\s+", "", norm) in compact_text
 
 
 def qa_pdf(audit_id: str) -> dict:
@@ -687,8 +837,18 @@ def qa_pdf(audit_id: str) -> dict:
         _persist_qa(audit_id, report)
         return report
 
-    biz = get_business(audit["business_id"]) or {}
-    fixes = _selected_fixes(audit["business_id"])
+    snapshot = (
+        get_audit_snapshot(audit.get("audit_snapshot_id"))
+        if audit.get("audit_snapshot_id") else None
+    )
+    snapshot_content = parse_snapshot_content(snapshot) if snapshot else {}
+    snapshot_fixes = []
+    for entry in snapshot_content.get("fixes") or []:
+        item = dict(entry)
+        item["id"] = entry.get("fix_id") or entry.get("id")
+        snapshot_fixes.append(item)
+    biz = get_business(audit["business_id"]) or (snapshot_content.get("profile") or {})
+    fixes = snapshot_fixes or _selected_fixes(audit["business_id"])
     try:
         import pypdfium2 as pdfium
         from PIL import ImageStat
@@ -732,6 +892,7 @@ def qa_pdf(audit_id: str) -> dict:
                     })
             report["checks"].append({"name": "renderable", "ok": True})
             full_text = _norm_text(" ".join(texts))
+            compact_text = re.sub(r"\s+", "", full_text)
 
             name = biz.get("name") or ""
             website = biz.get("website") or ""
@@ -748,12 +909,9 @@ def qa_pdf(audit_id: str) -> dict:
 
             fix_checks = []
             for fix in fixes:
-                problem_ok = bool(
-                    _norm_text(fix.get("problem") or "") and _norm_text(fix.get("problem") or "") in full_text
-                )
-                change_ok = bool(
-                    _norm_text(fix.get("proposed_change") or "")
-                    and _norm_text(fix.get("proposed_change") or "") in full_text
+                problem_ok = _text_present(fix.get("problem") or "", full_text, compact_text)
+                change_ok = _text_present(
+                    fix.get("proposed_change") or "", full_text, compact_text
                 )
                 fix_checks.append({"name": f"fix_{fix['id']}", "ok": problem_ok and change_ok})
                 if not (problem_ok and change_ok):
@@ -766,6 +924,11 @@ def qa_pdf(audit_id: str) -> dict:
 
             placeholders = ("example.com", "example.org", "owner@example", "lorem ipsum", "no recommendations passed")
             placeholder_found = [p for p in placeholders if p in full_text]
+            bracket_placeholders = re.findall(
+                r"\[[^\]\r\n]{2,80}\]|\{[^{}\r\n]{2,80}\}|<[^<>\r\n]{2,80}>",
+                full_text,
+            )
+            placeholder_found.extend(bracket_placeholders[:10])
             report["checks"].append({
                 "name": "no_placeholder_content", "ok": not placeholder_found,
                 "value": placeholder_found,

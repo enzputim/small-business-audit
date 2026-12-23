@@ -87,49 +87,106 @@ def test_full_end_to_end_workflow_with_mocks(monkeypatch):
     repo.update_business_status(bid, "researched")
 
     # 4. Five-stage QC with deterministic mock AI responses and fresh recheck.
-    issue = {
-        "title": "Telephone number is not a clickable link",
-        "url": E2E_WEBSITE,
-        "section": "contact block",
-        "observation": "The contact page shows the telephone number 020 7946 0958 as plain text and it is not a clickable telephone link.",
-        "customer_task": "Call the bakery from a mobile phone",
-        "why_it_might_matter": "Mobile visitors cannot tap to dial",
-        "label": "confirmed",
-        "confidence": "high",
-    }
-    fix = {
-        "problem": "Telephone number is not a clickable link",
-        "customer_needs": "call the bakery from a phone",
-        "current_difficulty": "Mobile visitors cannot tap the number to dial",
-        "proposed_change": "Wrap the telephone number in a tel: link in the contact block",
-        "location": "Contact block on the homepage",
-        "finished_result": "A tappable telephone link on mobile",
-        "implementable_with_existing_tools": True,
-        "specialist_help_required": False,
-        "paid_software_required": False,
-        "owner_verification": "Tap the telephone link on a mobile phone",
-    }
-    review = {
-        "verdict": "accept", "reasoning": "Evidence directly observed on live page",
-        "counter_evidence": "", "questions_asked": [],
-        "recommendation_valid": True, "proportionate": True,
-        "evidence_strong_enough": True,
-    }
-    recheck = {
-        "issue_still_exists": True, "conclusion": "confirmed",
-        "counter_evidence_found": "", "notes": "Still plain text",
-    }
-    def select(**kwargs):
-        match = re.search(r"fix_id: (fix_[A-Za-z0-9_]+)", kwargs["prompt"])
-        assert match, kwargs["prompt"]
-        return {"selected": [{"fix_id": match.group(1), "rationale": "Strong and distinct"}], "declined": []}
+    issues = [
+        {
+            "title": "Telephone number is not a clickable link",
+            "url": E2E_WEBSITE,
+            "section": "contact block",
+            "observation": "The contact page shows the telephone number 020 7946 0958 as plain text and it is not a clickable telephone link.",
+            "customer_task": "Call the bakery from a mobile phone",
+            "why_it_might_matter": "Mobile visitors cannot tap to dial",
+            "label": "confirmed", "confidence": "high",
+        },
+        {
+            "title": "Email is not a mailto link",
+            "url": E2E_WEBSITE,
+            "section": "contact block",
+            "observation": "The contact page shows the email hello@e2ebakery.co.uk as plain text.",
+            "customer_task": "Email the bakery",
+            "why_it_might_matter": "Visitors must copy the address manually",
+            "label": "confirmed", "confidence": "high",
+        },
+        {
+            "title": "Address has no directions link",
+            "url": E2E_WEBSITE,
+            "section": "homepage",
+            "observation": "The homepage shows the address 12 High Street, London as plain text.",
+            "customer_task": "Find the bakery",
+            "why_it_might_matter": "Visitors cannot open directions easily",
+            "label": "confirmed", "confidence": "high",
+        },
+    ]
+    fix_templates = [
+        {
+            "problem": "Telephone number is not a clickable link",
+            "customer_needs": "call the bakery from a phone",
+            "current_difficulty": "Mobile visitors cannot tap the number to dial",
+            "proposed_change": "Wrap the telephone number in a tel: link in the contact block",
+            "location": "Contact block on the homepage",
+            "finished_result": "A tappable telephone link on mobile",
+            "implementable_with_existing_tools": True,
+            "specialist_help_required": False,
+            "paid_software_required": False,
+            "owner_verification": "Tap the telephone link on a mobile phone",
+        },
+        {
+            "problem": "Email address is not a mailto link",
+            "customer_needs": "email the bakery",
+            "current_difficulty": "Visitors must copy the email address manually",
+            "proposed_change": "Wrap the email address in a mailto: link in the contact block",
+            "location": "Contact block on the homepage",
+            "finished_result": "A clickable email link that opens the visitor's mail app",
+            "implementable_with_existing_tools": True,
+            "specialist_help_required": False,
+            "paid_software_required": False,
+            "owner_verification": "Click the email link and check a mail draft opens",
+        },
+        {
+            "problem": "Address has no directions link",
+            "customer_needs": "find the bakery",
+            "current_difficulty": "Visitors cannot open directions from the address",
+            "proposed_change": "Link the published address to a map directions page",
+            "location": "Homepage address block",
+            "finished_result": "A clickable address that opens map directions",
+            "implementable_with_existing_tools": True,
+            "specialist_help_required": False,
+            "paid_software_required": False,
+            "owner_verification": "Click the address and confirm map directions open",
+        },
+    ]
+
+    def strategist(**kwargs):
+        ids = re.findall(r"issue_id: (cand_[A-Za-z0-9_]+)", kwargs["prompt"])
+        out = []
+        for index, cid in enumerate(ids):
+            item = dict(fix_templates[index % len(fix_templates)])
+            item["candidate_issue_id"] = cid
+            out.append(item)
+        return {"fixes": out}
+
+    def reviewer_callable(**kwargs):
+        ids = re.findall(r"fix_id: (fix_[A-Za-z0-9_]+)", kwargs["prompt"])
+        return {"reviews": [{
+            "fix_id": fid, "verdict": "accept",
+            "reasoning": "Evidence directly observed on live page",
+            "counter_evidence": "", "questions_asked": [],
+            "recommendation_valid": True, "proportionate": True,
+            "evidence_strong_enough": True,
+        } for fid in ids]}
+
+    def recheck_callable(**kwargs):
+        ids = re.findall(r"fix_id: (fix_[A-Za-z0-9_]+)", kwargs["prompt"])
+        return {"rechecks": [{
+            "fix_id": fid, "issue_still_exists": True, "conclusion": "confirmed",
+            "counter_evidence_found": "", "notes": "Still plain text",
+        } for fid in ids]}
+
     from src.ai import MockProvider
     ai_provider = MockProvider({
-        f"researcher:{bid}": {"issues": [issue]},
-        f"strategist:{bid}": {"fixes": [fix]},
-        f"reviewer:{bid}": review,
-        f"recheck:{bid}": recheck,
-        f"selection:{bid}": select,
+        f"researcher:{bid}": {"issues": issues},
+        f"strategist:{bid}": strategist,
+        f"reviewer:{bid}": reviewer_callable,
+        f"recheck:{bid}": recheck_callable,
         f"classifier:{bid}": {
             "category": "request_pdf", "confidence": "high",
             "reasoning": "Owner explicitly asks for the audit PDF",
@@ -139,9 +196,9 @@ def test_full_end_to_end_workflow_with_mocks(monkeypatch):
     qc = QualityControl(bid, provider=ai_provider, fetcher=fetcher)
     qc_result = qc.run_full_pipeline(E2E_WEBSITE, reuse_research=True)
     assert qc_result["status"] == "completed"
-    assert qc_result["fixes_approved"] == 1
+    assert qc_result["fixes_approved"] == 3
     fixes = repo.get_fix_recommendations(bid, status="approved")
-    assert len(fixes) == 1
+    assert len(fixes) == 3
     fix_id = fixes[0]["id"]
 
     # 5. Daily automation (offline discovery) creates and queues exactly one
@@ -152,7 +209,7 @@ def test_full_end_to_end_workflow_with_mocks(monkeypatch):
     drafts = repo.get_outreach_drafts(bid)
     assert len(drafts) == 1
     draft = drafts[0]
-    assert draft["status"] == "awaiting_approval"
+    assert draft["status"] == "ready_to_send"
     assert draft["recipient"] == "hello@e2ebakery.co.uk"
     assert draft["fix_recommendation_id"] == fix_id
     assert not repo.get_outbound_messages_for_draft(draft["id"])
@@ -194,7 +251,7 @@ def test_full_end_to_end_workflow_with_mocks(monkeypatch):
     reply_drafts = [d for d in drafts_after if d["kind"] == "reply"]
     assert len(reply_drafts) == 1
     reply_draft = reply_drafts[0]
-    assert reply_draft["status"] == "awaiting_approval"
+    assert reply_draft["status"] == "ready_to_send"
     assert reply_draft["recipient"] == "hello@e2ebakery.co.uk"
     assert reply_draft["in_reply_to"] == "<reply-e2e@e2ebakery.co.uk>"
     assert reply_draft["attachment_path"]

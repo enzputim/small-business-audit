@@ -61,15 +61,33 @@ def _sqlite_integrity_check(path: Path) -> tuple[bool, str]:
         return False, str(exc)
 
 
+def _remove_sidecars(path: Path) -> None:
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(str(path) + suffix)
+        if sidecar.exists():
+            try:
+                sidecar.unlink()
+            except OSError:
+                pass
+
+
 def _backup_sqlite(src_path: Path, dst_path: Path) -> None:
     src = sqlite3.connect(str(src_path), timeout=15)
     try:
         dst = sqlite3.connect(str(dst_path))
         try:
             src.backup(dst)
+            # Keep the copied image self-contained: checkpoint out of WAL mode
+            # so renaming only the main file never loses data or leaves
+            # stale -wal/-shm sidecars behind.
+            try:
+                dst.execute("PRAGMA journal_mode=DELETE")
+            except sqlite3.DatabaseError:
+                pass
             dst.commit()
         finally:
             dst.close()
+        _remove_sidecars(dst_path)
     finally:
         src.close()
 
@@ -95,11 +113,12 @@ def backup() -> Path:
             pass
         os.replace(tmp, dst)
     finally:
-        if tmp.exists():
-            try:
-                tmp.unlink()
-            except Exception:
-                pass
+        for stray in (tmp, Path(str(tmp) + "-wal"), Path(str(tmp) + "-shm")):
+            if stray.exists():
+                try:
+                    stray.unlink()
+                except Exception:
+                    pass
     record_event(
         "backup.created",
         f"Created verified database backup {dst.name}",
@@ -178,28 +197,24 @@ def restore(backup_path: Path) -> None:
     CONFIG.db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = CONFIG.db_path.with_name(CONFIG.db_path.name + ".restore.tmp")
     try:
-        if tmp.exists():
-            tmp.unlink()
+        for stray in (tmp, Path(str(tmp) + "-wal"), Path(str(tmp) + "-shm")):
+            if stray.exists():
+                stray.unlink()
         # Use the SQLite backup API to build a clean replacement image.
         _backup_sqlite(backup_path, tmp)
         ok, detail = _sqlite_integrity_check(tmp)
         if not ok:
             raise RuntimeError(f"Restore image failed integrity check: {detail}")
         # Remove stale WAL/SHM sidecars of the live DB before replacing it.
-        for suffix in ("-wal", "-shm"):
-            sidecar = Path(str(CONFIG.db_path) + suffix)
-            if sidecar.exists():
-                try:
-                    sidecar.unlink()
-                except Exception:
-                    pass
+        _remove_sidecars(CONFIG.db_path)
         os.replace(tmp, CONFIG.db_path)
     finally:
-        if tmp.exists():
-            try:
-                tmp.unlink()
-            except Exception:
-                pass
+        for stray in (tmp, Path(str(tmp) + "-wal"), Path(str(tmp) + "-shm")):
+            if stray.exists():
+                try:
+                    stray.unlink()
+                except Exception:
+                    pass
 
     init_db()  # idempotent; migrates older backup schema to current
     record_event(

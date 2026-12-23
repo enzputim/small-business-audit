@@ -33,15 +33,16 @@ from .repositories import (
     update_business_status,
 )
 from .discovery import discover, ingest_candidates
-from .qualification import qualify_all
+from .qualification import preflight_business, qualify_all
 from .research import BrowserRenderer, research_business
-from .quality_control import QualityControl
 from .conversations import sync_inbox
 from .outreach import (
     count_sent_today,
     draft_outreach,
     list_awaiting_approval,
+    prepare_morning_drafts,
     submit_for_approval,
+    sync_sent_messages,
 )
 
 _LOCK = threading.Lock()
@@ -133,6 +134,7 @@ class AutomationScheduler:
                 ("research", self._stage_research),
                 ("quality_control", self._stage_quality_control),
                 ("outreach", self._stage_outreach),
+                ("draft_mirror", self._stage_draft_mirror),
                 ("reports", self._stage_reports),
             ]
             failed_stages = 0
@@ -207,10 +209,14 @@ class AutomationScheduler:
     # Daily routine stages
     # ------------------------------------------------------------------ #
     def _stage_inbox(self) -> dict:
+        # Morning preparation syncs Sent first (so Gmail-sent drafts are marked
+        # sent before anything else), then syncs/classifies inbox replies.
+        sent_sync = sync_sent_messages()
         result = sync_inbox()
+        result["sent_sync"] = sent_sync
         if result.get("note") == "provider not configured":
             result["status"] = "not_configured"
-        elif result.get("error"):
+        elif result.get("error") or sent_sync.get("status") == "error":
             result["status"] = "error"
             return result
         else:
@@ -259,12 +265,25 @@ class AutomationScheduler:
         }
 
     def _stage_research(self) -> dict:
+        from .research import load_inspected_pages
+
         businesses = get_businesses_by_status("qualified")
         count = 0
+        preflight_rejected = 0
         errors: list[str] = []
         limitations: list[str] = []
         for biz in businesses[: CONFIG.max_new_prospects_per_run]:
             try:
+                # Cheap no-AI preflight: never spend research/QC requests on a
+                # business that lost its usable email or fit signals.
+                preflight = preflight_business(biz["id"])
+                if not preflight.accepted:
+                    preflight_rejected += 1
+                    continue
+                if load_inspected_pages(biz["id"]):
+                    count += 1
+                    update_business_status(biz["id"], "researched")
+                    continue
                 result = research_business(
                     biz["id"], biz["website"], browser=BrowserRenderer()
                 )
@@ -286,44 +305,43 @@ class AutomationScheduler:
         return {
             "status": "completed",
             "websites_researched": count,
+            "preflight_rejected": preflight_rejected,
             "errors": errors,
             "limitations_sample": limitations[:5],
         }
 
     def _stage_quality_control(self) -> dict:
-        businesses = get_businesses_by_status("researched")
-        approved_total = 0
+        from .jobs import enqueue_researched_jobs, process_audit_jobs
+
+        enqueue_result = enqueue_researched_jobs(limit=None)
+        processed = process_audit_jobs(limit=CONFIG.max_audit_jobs_per_run)
+        approved_total = sum(
+            int(r.get("fixes_approved", 0)) for r in processed.get("completed", [])
+        )
         errors: list[str] = []
-        for biz in businesses:
-            qc = QualityControl(biz["id"])
-            try:
-                result = qc.run_full_pipeline(
-                    biz["website"], reuse_research=True
-                )
-                approved_total += result.get("fixes_approved", 0)
-                if result.get("status") != "completed":
-                    errors.extend(
-                        f"{biz['name']}: {e}" for e in result.get("errors", [])
-                    )
-            except Exception as exc:
-                message = f"{biz['name']}: {exc}"
-                errors.append(message)
-                record_event(
-                    "qc.failed", message,
-                    entity_type="business", entity_id=biz["id"],
-                )
+        for blocked in processed.get("blocked", []):
+            message = f"{blocked.get('business_id')}: {blocked.get('error')}"
+            errors.append(message)
+        status = "deferred" if processed.get("status") == "deferred" else "completed"
         return {
-            "status": "completed",
+            "status": status,
+            "enqueued": len(enqueue_result.get("enqueued", [])),
+            "existing_jobs": len(enqueue_result.get("existing", [])),
+            "processed": processed.get("processed", 0),
+            "jobs_completed": processed.get("completed_count", 0),
+            "jobs_deferred": processed.get("deferred_count", 0),
+            "jobs_blocked": processed.get("blocked_count", 0),
             "fixes_approved_total": approved_total,
+            "stopped_due_to_deferral": processed.get("stopped_due_to_deferral", False),
+            "queue": processed.get("queue", {}),
             "errors": errors,
         }
 
     def _stage_outreach(self) -> dict:
-        """Create/submit one draft per approved-fix business; never sends."""
-        from .repositories import get_outreach_draft_by_id
-
+        """Create one ready draft per approved-fix business; never sends."""
         created = 0
         submitted = 0
+        ready = 0
         errors: list[str] = []
         for biz in get_businesses_by_status("audited"):
             fixes = get_fix_recommendations(biz["id"], status="approved")
@@ -333,8 +351,11 @@ class AutomationScheduler:
                 existing = get_active_outreach_draft(biz["id"], kind="initial")
                 if existing:
                     if existing["status"] == "draft":
+                        # Legacy draft state only; new drafts are ready_to_send.
                         submit_for_approval(existing["id"])
                         submitted += 1
+                    else:
+                        ready += 1
                     continue
                 draft = draft_outreach(
                     business_id=biz["id"], fix_id=fixes[0]["id"]
@@ -343,6 +364,8 @@ class AutomationScheduler:
                 if draft.status == "draft":
                     submit_for_approval(draft.id)
                     submitted += 1
+                else:
+                    ready += 1
             except Exception as exc:
                 message = f"{biz['name']}: {exc}"
                 errors.append(message)
@@ -355,10 +378,19 @@ class AutomationScheduler:
             "status": "completed",
             "drafts_created": created,
             "drafts_submitted": submitted,
+            "drafts_ready": ready,
             "outreach_drafts_pending_approval": len(pending),
             "messages_sent_today": count_sent_today(),
             "errors": errors,
         }
+
+    def _stage_draft_mirror(self) -> dict:
+        """Mirror reply drafts immediately and up to the remaining cold cap."""
+        result = prepare_morning_drafts()
+        if result.get("status") == "not_configured":
+            return result
+        result["status"] = "completed"
+        return result
 
     def _stage_reports(self) -> dict:
         counts = get_dashboard_counts()

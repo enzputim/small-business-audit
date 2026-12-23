@@ -18,7 +18,7 @@ from typing import Iterator, Optional
 from .config import CONFIG
 
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 17
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -271,6 +271,60 @@ CREATE TABLE IF NOT EXISTS ai_usage (
     created_at TEXT NOT NULL
 );
 
+-- Every provider HTTP attempt/reservation (truthful request accounting)
+CREATE TABLE IF NOT EXISTS ai_request_attempts (
+    id TEXT PRIMARY KEY,
+    business_id TEXT,                    -- nullable; never cascade-deleted
+    job_id TEXT,
+    stage TEXT NOT NULL,
+    provider TEXT,
+    model TEXT,
+    attempt_no INTEGER NOT NULL DEFAULT 1,
+    logical_call_id TEXT,
+    status TEXT NOT NULL,                -- reserved | in_flight | succeeded | failed | deferred
+    http_status INTEGER,
+    retry_after TEXT,
+    tokens_in INTEGER,
+    tokens_out INTEGER,
+    cost_usd REAL,
+    duration_ms INTEGER,
+    error_type TEXT,
+    error_message TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+
+-- Persisted AI circuit breaker (provider/model key)
+CREATE TABLE IF NOT EXISTS ai_circuit_state (
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL DEFAULT '',
+    open_until TEXT,
+    reason TEXT,
+    http_status INTEGER,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (provider, model)
+);
+
+-- Durable audit jobs (queue + resumable checkpoints)
+CREATE TABLE IF NOT EXISTS audit_jobs (
+    id TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    job_type TEXT NOT NULL DEFAULT 'audit',
+    status TEXT NOT NULL DEFAULT 'queued',  -- queued | running | deferred | completed | blocked | cancelled
+    stage TEXT NOT NULL DEFAULT 'a',        -- a | b | c | d | e | done
+    checkpoint TEXT,                        -- JSON checkpoint of stage outputs
+    audit_version INTEGER NOT NULL DEFAULT 1,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    available_at TEXT,
+    locked_at TEXT,
+    locked_by TEXT,
+    error TEXT,
+    result TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+);
+
 -- Outreach drafts
 CREATE TABLE IF NOT EXISTS outreach_drafts (
     id TEXT PRIMARY KEY,
@@ -294,7 +348,15 @@ CREATE TABLE IF NOT EXISTS outreach_drafts (
     sent_at TEXT,
     provider_message_id TEXT,
     send_status TEXT,                    -- submitted | accepted | delivered | bounced | failed
-    delivery_confirmed INTEGER DEFAULT 0
+    delivery_confirmed INTEGER DEFAULT 0,
+    message_id TEXT,                     -- stable RFC 5322 Message-ID (mirror + send)
+    mirror_provider TEXT,
+    mirror_uid TEXT,
+    mirror_folder TEXT,
+    mirror_status TEXT,                  -- not_mirrored | mirrored | mirror_failed | missing | delete_failed | sent_from_gmail | deleted
+    mirror_error TEXT,
+    mirrored_at TEXT,
+    mirror_cleanup_needed INTEGER NOT NULL DEFAULT 0
 );
 
 -- Outbound messages (actual sends)
@@ -311,7 +373,8 @@ CREATE TABLE IF NOT EXISTS outbound_messages (
     submitted_at TEXT NOT NULL,
     accepted_at TEXT,
     delivered_at TEXT,
-    error TEXT
+    error TEXT,
+    source TEXT NOT NULL DEFAULT 'smtp'  -- smtp | mock | gmail_sent_sync
 );
 
 -- Inbound messages (synced from inbox)
@@ -375,10 +438,37 @@ CREATE TABLE IF NOT EXISTS generated_audits (
     file_path TEXT NOT NULL,
     status TEXT NOT NULL,                -- draft | qa_passed | awaiting_approval | approved | delivered | superseded
     evidence_snapshot_id TEXT,           -- links to the evidence version used
+    audit_snapshot_id TEXT,              -- immutable audit_snapshots row used
     created_at TEXT NOT NULL,
     quality_checked_at TEXT,
     quality_checker TEXT,
     notes TEXT
+);
+
+-- Immutable audit snapshots (created at successful Stage E completion)
+CREATE TABLE IF NOT EXISTS audit_snapshots (
+    id TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    research_run_id TEXT REFERENCES research_runs(id) ON DELETE SET NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    content_sha256 TEXT NOT NULL,
+    content TEXT NOT NULL,               -- canonical JSON: profile, fixes, evidence, reviews, rechecks, contacts
+    reviewed_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- Conservative impact events from observed replies and manual tags
+CREATE TABLE IF NOT EXISTS impact_events (
+    id TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'system',  -- system | manual
+    note TEXT,
+    inbound_message_id TEXT REFERENCES inbound_messages(id) ON DELETE SET NULL,
+    outbound_message_id TEXT REFERENCES outbound_messages(id) ON DELETE SET NULL,
+    occurred_at TEXT NOT NULL,
+    metadata TEXT,
+    created_at TEXT NOT NULL
 );
 
 -- Approval records (human oversight for outbound & PDFs)
@@ -426,11 +516,140 @@ CREATE INDEX IF NOT EXISTS idx_events_created ON events(created_at);
 CREATE INDEX IF NOT EXISTS idx_outreach_business_status ON outreach_drafts(business_id, status);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_business_created ON ai_usage(business_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_approvals_entity ON approvals(entity_type, entity_id, status);
+CREATE INDEX IF NOT EXISTS idx_ai_attempts_started ON ai_request_attempts(started_at);
+CREATE INDEX IF NOT EXISTS idx_ai_attempts_business ON ai_request_attempts(business_id);
+CREATE INDEX IF NOT EXISTS idx_ai_attempts_stage_status ON ai_request_attempts(stage, status);
+CREATE INDEX IF NOT EXISTS idx_ai_attempts_logical ON ai_request_attempts(logical_call_id);
+CREATE INDEX IF NOT EXISTS idx_audit_jobs_status ON audit_jobs(status, available_at);
+CREATE INDEX IF NOT EXISTS idx_audit_jobs_business ON audit_jobs(business_id, job_type);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_jobs_active
+    ON audit_jobs(business_id, job_type)
+    WHERE status IN ('queued', 'running', 'deferred');
+
+CREATE INDEX IF NOT EXISTS idx_audit_snapshots_business
+    ON audit_snapshots(business_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_impact_events_business
+    ON impact_events(business_id, occurred_at);
+CREATE TRIGGER IF NOT EXISTS audit_snapshots_immutable_update
+BEFORE UPDATE ON audit_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'audit_snapshots is immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS audit_snapshots_immutable_delete
+BEFORE DELETE ON audit_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'audit_snapshots is immutable');
+END;
+
 """
 
 # Per-version migration SQL/operations. Each entry runs once in order.
 # Version 1 is the base SCHEMA applied directly in init_db.
 MIGRATIONS = {
+    17: {
+        "add_columns": [
+            ("generated_audits", "audit_snapshot_id", "TEXT"),
+        ],
+        "sql": [
+            "CREATE TABLE IF NOT EXISTS audit_snapshots ("
+            " id TEXT PRIMARY KEY,"
+            " business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,"
+            " research_run_id TEXT REFERENCES research_runs(id) ON DELETE SET NULL,"
+            " schema_version INTEGER NOT NULL DEFAULT 1,"
+            " content_sha256 TEXT NOT NULL,"
+            " content TEXT NOT NULL,"
+            " reviewed_at TEXT NOT NULL,"
+            " created_at TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS impact_events ("
+            " id TEXT PRIMARY KEY,"
+            " business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,"
+            " event_type TEXT NOT NULL,"
+            " source TEXT NOT NULL DEFAULT 'system',"
+            " note TEXT,"
+            " inbound_message_id TEXT REFERENCES inbound_messages(id) ON DELETE SET NULL,"
+            " outbound_message_id TEXT REFERENCES outbound_messages(id) ON DELETE SET NULL,"
+            " occurred_at TEXT NOT NULL,"
+            " metadata TEXT,"
+            " created_at TEXT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS idx_audit_snapshots_business "
+            "ON audit_snapshots(business_id, created_at)",
+            "CREATE INDEX IF NOT EXISTS idx_impact_events_business "
+            "ON impact_events(business_id, occurred_at)",
+            "CREATE TRIGGER IF NOT EXISTS audit_snapshots_immutable_update "
+            "BEFORE UPDATE ON audit_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'audit_snapshots is immutable'); END",
+            "CREATE TRIGGER IF NOT EXISTS audit_snapshots_immutable_delete "
+            "BEFORE DELETE ON audit_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'audit_snapshots is immutable'); END",
+        ],
+    },
+    16: {
+        "add_columns": [
+            ("outreach_drafts", "message_id", "TEXT"),
+            ("outreach_drafts", "mirror_provider", "TEXT"),
+            ("outreach_drafts", "mirror_uid", "TEXT"),
+            ("outreach_drafts", "mirror_folder", "TEXT"),
+            ("outreach_drafts", "mirror_status", "TEXT"),
+            ("outreach_drafts", "mirror_error", "TEXT"),
+            ("outreach_drafts", "mirrored_at", "TEXT"),
+            ("outreach_drafts", "mirror_cleanup_needed", "INTEGER NOT NULL DEFAULT 0"),
+            ("outbound_messages", "source", "TEXT NOT NULL DEFAULT 'smtp'"),
+        ],
+        "sql": [
+            "CREATE INDEX IF NOT EXISTS idx_outreach_message_id "
+            "ON outreach_drafts(message_id)",
+            "CREATE INDEX IF NOT EXISTS idx_outbound_provider_msg "
+            "ON outbound_messages(provider_message_id)",
+            "CREATE INDEX IF NOT EXISTS idx_outbound_draft "
+            "ON outbound_messages(outreach_draft_id)",
+        ],
+    },
+    15: {
+        "sql": [
+            "CREATE TABLE IF NOT EXISTS audit_jobs ("
+            " id TEXT PRIMARY KEY,"
+            " business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,"
+            " job_type TEXT NOT NULL DEFAULT 'audit',"
+            " status TEXT NOT NULL DEFAULT 'queued',"
+            " stage TEXT NOT NULL DEFAULT 'a',"
+            " checkpoint TEXT,"
+            " audit_version INTEGER NOT NULL DEFAULT 1,"
+            " attempts INTEGER NOT NULL DEFAULT 0,"
+            " available_at TEXT, locked_at TEXT, locked_by TEXT,"
+            " error TEXT, result TEXT,"
+            " created_at TEXT NOT NULL, updated_at TEXT NOT NULL, completed_at TEXT)",
+            "CREATE INDEX IF NOT EXISTS idx_audit_jobs_status "
+            "ON audit_jobs(status, available_at)",
+            "CREATE INDEX IF NOT EXISTS idx_audit_jobs_business "
+            "ON audit_jobs(business_id, job_type)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_jobs_active "
+            "ON audit_jobs(business_id, job_type) "
+            "WHERE status IN ('queued', 'running', 'deferred')",
+        ],
+    },
+    14: {
+        "sql": [
+            "CREATE TABLE IF NOT EXISTS ai_request_attempts ("
+            " id TEXT PRIMARY KEY, business_id TEXT, job_id TEXT, stage TEXT NOT NULL,"
+            " provider TEXT, model TEXT, attempt_no INTEGER NOT NULL DEFAULT 1,"
+            " logical_call_id TEXT, status TEXT NOT NULL, http_status INTEGER,"
+            " retry_after TEXT, tokens_in INTEGER, tokens_out INTEGER, cost_usd REAL,"
+            " duration_ms INTEGER, error_type TEXT, error_message TEXT,"
+            " started_at TEXT NOT NULL, finished_at TEXT)",
+            "CREATE TABLE IF NOT EXISTS ai_circuit_state ("
+            " provider TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', open_until TEXT,"
+            " reason TEXT, http_status INTEGER, updated_at TEXT NOT NULL,"
+            " PRIMARY KEY (provider, model))",
+            "CREATE INDEX IF NOT EXISTS idx_ai_attempts_started "
+            "ON ai_request_attempts(started_at)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_attempts_business "
+            "ON ai_request_attempts(business_id)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_attempts_stage_status "
+            "ON ai_request_attempts(stage, status)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_attempts_logical "
+            "ON ai_request_attempts(logical_call_id)",
+        ],
+    },
     13: {
         "add_columns": [
             ("outreach_drafts", "recipient", "TEXT"),

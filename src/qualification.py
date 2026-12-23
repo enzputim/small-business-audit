@@ -15,7 +15,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Optional
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -40,6 +40,18 @@ STRONG_CHAIN_SIGNALS = (
 WEAK_CHAIN_INDICATORS = ("ltd", "limited", "inc", "llc")  # uncertainty only
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+_PLACEHOLDER_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "test.com"}
+_PLACEHOLDER_EMAIL_LOCAL_PARTS = {
+    "filler", "placeholder", "noreply", "no-reply", "no_reply", "donotreply",
+    "do-not-reply", "do_not_reply", "youremail", "your-email", "yourname",
+    "test", "demo", "email", "user", "username",
+}
+_PLACEHOLDER_LOCAL_RE = re.compile(
+    r"^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|filler|placeholder|test|demo|"
+    r"youremail|your[-_.]?email|yourname)(?:[+._-].*)?$",
+    re.IGNORECASE,
+)
+_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 PHONE_RE = re.compile(
     r"(?:\+?\d[\d\s().-]{7,}\d)|(?:tel:\s*\+?[\d\s().-]{7,}\d)", re.IGNORECASE
 )
@@ -61,9 +73,39 @@ LOCAL_INDEPENDENCE_RE = re.compile(
 )
 PARKED_PAGE_RE = re.compile(
     r"\b(?:domain (?:is )?for sale|buy this domain|website coming soon|"
-    r"under construction|parked domain|account suspended)\b",
+    r"coming soon|under construction|parked domain|account suspended|"
+    r"default web ?site page|index of /)\b",
     re.IGNORECASE,
 )
+SPAM_PAGE_RE = re.compile(
+    r"\b(?:buy viagra|replica watches|payday loans?|online casino|slot online|"
+    r"judi online|link alternatif|hacked by|porn|escort services|"
+    r"cheap loans?|crypto investment opportunity|seo services? cheap|"
+    r"buy cheap (?:pills|meds|medication)|work from home scam)\b",
+    re.IGNORECASE,
+)
+CONTACT_LINK_LIMIT = 2
+SITE_CHAIN_PATTERNS = (
+    re.compile(r"\bfranchis(?:e|es|ed|ing)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:over|more than)\s+\d+\s+(?:bakeries|shops|stores|locations|branches|cafes|restaurants)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b\d{2,3}\+?\s+(?:bakeries|shops|stores|locations|branches|cafes|restaurants)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _site_chain_signals(text: str) -> list[str]:
+    """Return explicit franchise/chain-scale phrases visible on the site."""
+    signals: list[str] = []
+    for pattern in SITE_CHAIN_PATTERNS:
+        match = pattern.search(text or "")
+        if match and match.group(0) not in signals:
+            signals.append(match.group(0))
+    return signals
 
 
 @dataclass
@@ -73,6 +115,29 @@ class QualificationResult:
     confidence: str  # high | medium | low
     reason: str
     rejected_reason: Optional[str] = None
+
+
+def is_usable_contact_email(value: Optional[str]) -> bool:
+    """Return False for syntax-invalid or obvious template/placeholder emails.
+
+    A GoDaddy store template, for example, ships with ``filler@godaddy.com``
+    visible on every page; contacting it would reach nobody at the business.
+    """
+    email = (value or "").strip()
+    if not EMAIL_RE.match(email):
+        return False
+    if email.lower().endswith(_IMAGE_EXTENSIONS):
+        return False
+    local, _, domain = email.lower().rpartition("@")
+    if domain in _PLACEHOLDER_EMAIL_DOMAINS:
+        return False
+    if local in _PLACEHOLDER_EMAIL_LOCAL_PARTS:
+        return False
+    if _PLACEHOLDER_LOCAL_RE.match(local):
+        return False
+    if local == "filler" and domain == "godaddy.com":
+        return False
+    return True
 
 
 def _signal_pattern(signal: str) -> re.Pattern:
@@ -145,7 +210,7 @@ def _find_public_contact(html: str, base_url: str) -> Optional[str]:
         href = a["href"].strip()
         if href.lower().startswith("mailto:"):
             email = href[7:].split("?")[0].strip()
-            if EMAIL_RE.match(email) and not email.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
+            if is_usable_contact_email(email) and not email.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
                 emails.append(email)
     if emails:
         # Prefer a non-noreply address when present.
@@ -157,7 +222,7 @@ def _find_public_contact(html: str, base_url: str) -> Optional[str]:
     text = soup.get_text(" ", strip=True)
     for match in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text):
         candidate = match.group(0)
-        if EMAIL_RE.match(candidate) and not candidate.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        if is_usable_contact_email(candidate) and not candidate.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
             return candidate
     # Fall back to a contact page link.
     for a in soup.find_all("a", href=True):
@@ -171,6 +236,180 @@ def _find_public_contact(html: str, base_url: str) -> Optional[str]:
             if urlparse(absolute).scheme in ("http", "https"):
                 return absolute
     return None
+
+
+def _find_public_email(html: str) -> Optional[str]:
+    """Return the first usable public business email found in page HTML."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    emails: list[str] = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if href.lower().startswith("mailto:"):
+            email = unquote(href[7:].split("?")[0]).strip()
+            if is_usable_contact_email(email):
+                emails.append(email)
+    if emails:
+        return emails[0]
+    text = soup.get_text(" ", strip=True)
+    for match in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text):
+        candidate = match.group(0).strip().rstrip(".,;:!)")
+        if is_usable_contact_email(candidate):
+            return candidate
+    return None
+
+
+def _contact_page_links(html: str, base_url: str) -> list[str]:
+    """Return a small bounded list of same-site contact/about page URLs."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    try:
+        base_host = (urlparse(base_url).hostname or "").lower()
+    except Exception:
+        base_host = ""
+    if base_host.startswith("www."):
+        base_host = base_host[4:]
+    seen: set[str] = set()
+    links: list[str] = []
+    markers = (
+        "contact", "about", "get in touch", "reach us", "find us",
+        "visit us", "where we are", "our team", "enquir",
+    )
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if not href or href.lower().startswith(("mailto:", "tel:", "javascript:", "#")):
+            continue
+        text_lower = a.get_text(" ", strip=True).lower()
+        href_lower = href.lower()
+        if not any(m in href_lower or m in text_lower for m in markers):
+            continue
+        absolute = urljoin(base_url, href).split("#", 1)[0]
+        parsed = urlparse(absolute)
+        if parsed.scheme not in ("http", "https"):
+            continue
+        host = (parsed.hostname or "").lower()
+        if host.startswith("www."):
+            host = host[4:]
+        if base_host and host != base_host:
+            continue
+        if absolute.rstrip("/") == (base_url or "").rstrip("/"):
+            continue
+        if absolute in seen:
+            continue
+        seen.add(absolute)
+        links.append(absolute)
+        if len(links) >= CONTACT_LINK_LIMIT:
+            break
+    return links
+
+
+def deterministic_fit_signals(
+    biz: dict,
+    *,
+    html: Optional[str] = None,
+    email: Optional[str] = None,
+) -> dict:
+    """Return explicit, testable deterministic fit signals for one business.
+
+    This is purely deterministic (no AI, no network). It is used during
+    qualification and by the cheap preflight before an audit is queued.
+    """
+    name = str(biz.get("name") or "")
+    website = str(biz.get("website") or "")
+    industry = str(biz.get("industry") or "")
+    text = _visible_text(html) if html else ""
+    site_chain = _site_chain_signals(text) if text else []
+    parked = bool(PARKED_PAGE_RE.search(text)) if text else False
+    spam = bool(SPAM_PAGE_RE.search(text)) if text else False
+    name_chain = _looks_like_chain(name, website, industry)
+    small_signals: list[str] = []
+    if text:
+        small_signals, _uncertainties = _analyse_small_independent_evidence(html or "")
+    elif biz.get("size_evidence"):
+        small_signals = [
+            part.strip() for part in str(biz["size_evidence"]).split(";") if part.strip()
+        ]
+    candidate_email = email if email is not None else biz.get("contact_channel")
+    usable_email = candidate_email.strip() if is_usable_contact_email(candidate_email) else None
+    if not usable_email and html:
+        usable_email = _find_public_email(html)
+    return {
+        "name_chain": name_chain,
+        "site_chain_signals": site_chain,
+        "parked": parked,
+        "spam": spam,
+        "small_independent_signals": small_signals,
+        "usable_email": usable_email,
+    }
+
+
+def preflight_business(business_id: str) -> QualificationResult:
+    """Cheap no-AI preflight for already-qualified/researched businesses.
+
+    Verifies a usable public email and deterministic fit signals are still
+    present before research or QC consumes any AI requests. Audited and other
+    terminal records are never modified. On failure the business is marked
+    rejected with an explicit reason so it is not retried.
+    """
+    biz = get_business(business_id)
+    if not biz:
+        raise ValueError(f"Unknown business {business_id}")
+    status = str(biz.get("status") or "")
+    if status not in ("qualified", "researched"):
+        return QualificationResult(
+            business_id=biz["id"], accepted=True,
+            confidence=biz.get("qualification_confidence") or "high",
+            reason=f"preflight not applicable for status {status}",
+        )
+
+    html, _stored_url = _stored_homepage(business_id)
+    signals = deterministic_fit_signals(biz, html=html)
+    reason: Optional[str] = None
+    if signals["name_chain"]:
+        reason = "business appears to be a chain or corporation, not small & independent"
+    elif signals["parked"]:
+        reason = "website appears to be parked/under construction, not a live business site"
+    elif signals["spam"]:
+        reason = "website appears to be spam-like content, not a legitimate small business site"
+    elif signals["site_chain_signals"]:
+        reason = "website presents chain/franchise evidence: " + ", ".join(
+            signals["site_chain_signals"]
+        )
+    elif not signals["small_independent_signals"]:
+        reason = (
+            "insufficient evidence that business is small & independent "
+            "(no local address, phone, owner or independent marker found)"
+        )
+    elif not signals["usable_email"]:
+        reason = "no legitimate public contact channel (usable public email) found"
+
+    if reason:
+        result = _reject(biz, reason, "low")
+        record_event(
+            "business.preflight_rejected",
+            f"Preflight rejected {biz['name']} before research/QC: {reason}",
+            entity_type="business", entity_id=biz["id"],
+            metadata=json.dumps({"fit_signals": signals, "previous_status": status}),
+        )
+        return result
+
+    email = signals["usable_email"]
+    if email and email != (biz.get("contact_channel") or ""):
+        update_business_status(
+            biz["id"], status,
+            contact_channel=email,
+            contact_channel_verified=True,
+            contact_channel_source=biz.get("contact_channel_source") or "preflight stored page",
+        )
+    record_event(
+        "business.preflight_passed",
+        f"Preflight passed {biz['name']}: usable public email and small/independent fit present",
+        entity_type="business", entity_id=biz["id"],
+        metadata=json.dumps({"fit_signals": signals}),
+    )
+    return QualificationResult(
+        business_id=biz["id"], accepted=True,
+        confidence=biz.get("qualification_confidence") or "medium",
+        reason="preflight passed: usable public email and deterministic fit signals present",
+    )
 
 
 def _visible_text(html: str) -> str:
@@ -233,31 +472,55 @@ def qualify(business_id: str, fetch_homepage: bool = True) -> QualificationResul
             return _reject(biz, "no stored homepage content available (fetch_homepage=False)", "low")
         status_code = 200
 
-    # 3. Meaningful, non-parked page content.
+    # 3. Meaningful, non-parked, non-spam page content.
     text = _visible_text(html)
     if PARKED_PAGE_RE.search(text):
         return _reject(biz, "website appears to be parked/under construction, not a live business site", "low")
+    if SPAM_PAGE_RE.search(text):
+        return _reject(biz, "website appears to be spam-like content, not a legitimate small business site", "low")
     if len(text) < 60:
         return _reject(biz, "website has insufficient meaningful content to assess customer journey", "low")
+    chain_signals = _site_chain_signals(text)
+    if chain_signals:
+        return _reject(
+            biz,
+            "website presents chain/franchise evidence: " + ", ".join(chain_signals),
+            "low",
+        )
 
-    # 4. Legitimate public contact channel.
-    contact_channel = _find_public_contact(html, final_url or website)
+    # 4. Require a usable public business email. Try the homepage first, then at
+    # most two bounded same-site contact/about pages, then a discovery-recorded
+    # public email. Placeholder/noreply addresses are never accepted.
+    email = _find_public_email(html)
     contact_source = final_url or website
-    # If only a contact page was found, try to verify an email on that page.
-    if contact_channel and contact_channel.startswith(("http://", "https://")):
-        contact_source = contact_channel
-        if fetch_homepage:
-            contact_result = safe_get(
-                contact_channel,
-                timeout=CONFIG.request_timeout_seconds,
-                headers={"User-Agent": CONFIG.user_agent},
-            )
+    if not email and fetch_homepage:
+        base = final_url or website
+        for contact_url in _contact_page_links(html, base):
+            try:
+                contact_result = safe_get(
+                    contact_url,
+                    timeout=CONFIG.request_timeout_seconds,
+                    headers={"User-Agent": CONFIG.user_agent},
+                )
+            except Exception:
+                continue
             if contact_result.ok and contact_result.text:
-                page_email = _find_public_contact(contact_result.text, contact_result.final_url)
-                if page_email and "@" in page_email and not page_email.startswith(("http://", "https://")):
-                    contact_channel = page_email
-    if not contact_channel:
-        return _reject(biz, "no legitimate public business contact channel found on website", "low")
+                found = _find_public_email(contact_result.text)
+                if found:
+                    email = found
+                    contact_source = contact_result.final_url or contact_url
+                    break
+    if not email:
+        stored = (biz.get("contact_channel") or "").strip()
+        if is_usable_contact_email(stored):
+            email = stored
+            contact_source = biz.get("contact_channel_source") or "discovery source"
+    if not email:
+        return _reject(
+            biz,
+            "no legitimate public contact channel (usable public email) found on website",
+            "low",
+        )
 
     # 5. Concrete small/independent evidence (weak evidence rejected).
     signals, uncertainties = _analyse_small_independent_evidence(html)
@@ -270,7 +533,7 @@ def qualify(business_id: str, fetch_homepage: bool = True) -> QualificationResul
         )
 
     confidence = "medium"
-    if "@" in contact_channel and ("phone" in " ".join(signals) or "address" in " ".join(signals)):
+    if "@" in email and ("phone" in " ".join(signals) or "address" in " ".join(signals)):
         confidence = "high"
     elif len(signals) >= 2:
         confidence = "high"
@@ -283,17 +546,23 @@ def qualify(business_id: str, fetch_homepage: bool = True) -> QualificationResul
         )
         confidence = "medium" if confidence == "high" else confidence
 
-    reasons = [f"public contact channel: {contact_channel}", f"small/independent evidence: {size_evidence}"]
+    reasons = [
+        f"public contact email: {email}",
+        f"small/independent evidence: {size_evidence}",
+    ]
     if final_url and final_url != website:
         reasons.append(f"final URL after redirects: {final_url}")
 
+    fit_signals = deterministic_fit_signals(
+        biz, html=html, email=email
+    )
     update_business_status(
         biz["id"],
         "qualified",
         qualification_confidence=confidence,
         qualification_reason="; ".join(reasons),
         rejected_reason=None,
-        contact_channel=contact_channel,
+        contact_channel=email,
         contact_channel_verified=True,
         contact_channel_source=contact_source,
         size_evidence=size_evidence,
@@ -301,13 +570,14 @@ def qualify(business_id: str, fetch_homepage: bool = True) -> QualificationResul
     )
     add_business_source(
         biz["id"], "website", contact_source,
-        fact=f"Public contact channel observed: {contact_channel}",
+        fact=f"Public contact email observed: {email}",
     )
     record_event(
         "business.qualified",
         f"Qualified {name}: {confidence} confidence ({'; '.join(reasons)})",
         entity_type="business",
         entity_id=biz["id"],
+        metadata=json.dumps({"fit_signals": fit_signals}),
     )
     return QualificationResult(
         business_id=biz["id"],
