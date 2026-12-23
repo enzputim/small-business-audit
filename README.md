@@ -1,55 +1,68 @@
-# Small-Business Website Audit Project
+# Small-Business Website Audit Portfolio
 
-This repository contains 16 small-business website audits. Each review covers three specific issues found on the live website, why each issue matters, and a practical fix the owner can make in their site editor — no rebuild required.
+A portfolio of **16 small-business website reviews**, covering **48 prioritised findings** and practical, owner-friendly fixes. Each review examines the customer journey on a real business website and explains what was observed, why it may create friction, and how the business could improve it using its existing site editor.
 
-## Start here
+## View the work
 
-| If you need… | Open |
-|---|---|
-| The main audit report | [`index.html`](index.html) — live at enzputim.github.io/small-business-audit/ |
-| PDF version of the report | [`audit-report.pdf`](audit-report.pdf) |
-| All 16 audit PDFs | [`audits/`](audits/) |
+- **[Live portfolio](https://enzputim.github.io/small-business-audit/)** — opens the report PDF.
+- **[Main report PDF](audit-report.pdf)** — project overview, methodology, recurring patterns and audited-business list.
+- **[16 individual audit PDFs](audits/)** — the supporting business-by-business reviews.
 
-## Folder map
+## What the project demonstrates
+
+- Website research and customer-journey analysis across 16 independent businesses.
+- Identification of concrete usability, information-architecture, contact and conversion-path friction.
+- Evidence-led recommendations with page references and practical implementation guidance.
+- Consistent report production: three prioritised issues per business, impact explanation, recommended fix and summary.
+- Portfolio documentation and publishing with GitHub Pages.
+
+The audits cover a range of sectors, including retail, food, local services, education, creative studios and hospitality.
+
+## Method
+
+Each review follows a consistent process:
+
+1. Understand the business's offer and the main action a visitor needs to complete.
+2. Inspect relevant pages and follow the customer journey to the point of enquiry, booking, purchase or visit.
+3. Record the page and observed issue, checking whether the information exists elsewhere on the site.
+4. Prioritise three distinct, actionable findings.
+5. Explain the customer friction and recommend a realistic fix that can usually be made in the existing website editor.
+
+The recommendations are qualitative website reviews. They do **not** claim measured conversion lifts, revenue impact, or that a business implemented a suggested change unless that outcome has been independently verified. Website content can change after the review date.
+
+See [AUDIT_PROCESS.md](AUDIT_PROCESS.md), [BUSINESS_FINDER.md](BUSINESS_FINDER.md) and [FIX_STANDARDS.md](FIX_STANDARDS.md) for the working standards.
+
+## Repository structure
 
 ```text
-auditing-business/
-├── README.md              ← this file
-├── index.html             ← main audit report (served via GitHub Pages)
-├── audit-report.pdf       ← PDF version of the report
-├── AUDIT_PROCESS.md       ← methodology: how audits are conducted
-├── BUSINESS_FINDER.md     ← how businesses are discovered & qualified
-├── FIX_STANDARDS.md       ← quality bar for every recommendation
-└── audits/
-    └── *.pdf              ← 16 website review PDFs (3 issues each)
+.
+├── README.md
+├── index.html             # GitHub Pages PDF viewer
+├── audit-report.pdf       # Main portfolio report shown by the viewer
+├── AUDIT_PROCESS.md
+├── BUSINESS_FINDER.md
+├── FIX_STANDARDS.md
+└── audits/                # 16 individual business audit PDFs
 ```
 
-## What was done
+## Updating the published report
 
-I audited the websites of 16 small businesses. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.
+GitHub Pages uses `index.html` as the site entry point. It embeds `audit-report.pdf`.
 
-**Headline numbers:**
-- 16 website audits
-- 48 specific issues identified (3 per audit)
-- 16 full audit reports in the repository
+To publish a revised main report:
 
-Sectors covered: bakery, florist, clothing boutique, bookbinding studio, pottery classes, bike shop, canvas/marine upholstery, music lessons, pet grooming, ice cream, driving school, martial arts, local business directory, commercial cleaning, bookshop.
+1. Replace `audit-report.pdf` with the new PDF, keeping the same filename.
+2. Commit the change to `main`.
+3. Wait for GitHub Pages to publish, then refresh the live page.
 
-## What the report covers (`index.html`)
+**Do not generate the PDF from `index.html`:** that file is now a PDF viewer, not the source document. Keep the individual PDFs in `audits/` in sync with the count and list in the main report.
 
-The report explains the project, lists the five most common problems found across all 16 audits (with real examples and fixes), and lists every business audited. All 16 individual audit PDFs are in `audits/` for verification.
+## Separate automation prototype
 
-## GitHub Pages
+The `automation` branch contains a separate Python application exploring business discovery, website research, evidence-based AI quality control, outreach drafting, reply handling, PDF generation and a local dashboard. It is not the application deployed by the GitHub Pages site.
 
-The live site is at: **https://enzputim.github.io/small-business-audit/**
+That branch's documentation reports extensive offline/mock testing, but also states that live AI, discovery and email integrations were not verified in that environment. Its public report currently claims 21 audits while its tracked original-audit folder contains 16 PDFs. Treat the automation work as a prototype until the live integrations and missing audit artefacts are independently verified.
 
-## Rebuilding the PDFs
+## Project scope and limitations
 
-The report PDF was generated from `index.html` with WeasyPrint:
-
-```bash
-pip install weasyprint
-python3 -c "from weasyprint import HTML; HTML('index.html').write_pdf('audit-report.pdf')"
-```
-
-Individual audit PDFs in `audits/` were generated with the same tool using a consistent 3-page template matching the original 16 audit format.
+These are practical website-improvement reviews, not formal legal, security, accessibility-conformance or SEO audits. Findings describe what was visible during research; business owners should confirm current details before acting on them.
