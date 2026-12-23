@@ -1,6 +1,6 @@
 # Small-Business Website Audit Project
 
-This repository contains 21 small-business website audits. Each review covers three specific issues found on the live website, why each issue matters, and a practical fix the owner can make in their site editor — no rebuild required.
+This repository contains 16 small-business website audits. Each review covers three specific issues found on the live website, why each issue matters, and a practical fix the owner can make in their site editor — no rebuild required.
 
 ## Start here
 
@@ -8,8 +8,7 @@ This repository contains 21 small-business website audits. Each review covers th
 |---|---|
 | The main audit report | [`index.html`](index.html) — live at enzputim.github.io/small-business-audit/ |
 | PDF version of the report | [`audit-report.pdf`](audit-report.pdf) |
-| All 21 audit PDFs | [`audits/`](audits/) |
-| Full catalogue | [`audits/AUDIT_INDEX.md`](audits/AUDIT_INDEX.md) |
+| All 16 audit PDFs | [`audits/`](audits/) |
 
 ## Folder map
 
@@ -22,25 +21,23 @@ auditing-business/
 ├── BUSINESS_FINDER.md     ← how businesses are discovered & qualified
 ├── FIX_STANDARDS.md       ← quality bar for every recommendation
 └── audits/
-    ├── README.md          ← what's here + headline numbers
-    ├── AUDIT_INDEX.md     ← catalogue of every audit
-    └── *.pdf              ← 21 website review PDFs (3 issues each)
+    └── *.pdf              ← 16 website review PDFs (3 issues each)
 ```
 
 ## What was done
 
-I audited the websites of 21 small businesses. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.
+I audited the websites of 16 small businesses. Each audit followed the same structure: three specific issues found on the live website, why each issue costs the business money, and a practical editor-level fix — no rebuild required.
 
 **Headline numbers:**
-- 21 website audits
-- 63 specific issues identified (3 per audit)
-- 21 full audit reports in the repository
+- 16 website audits
+- 48 specific issues identified (3 per audit)
+- 16 full audit reports in the repository
 
-Sectors covered: bakery, florist, clothing boutique, bookbinding studio, pottery classes, bike shop, canvas/marine upholstery, music lessons, pet grooming, ice cream, driving school, martial arts, local business directory, commercial cleaning, bookshop, coffee/Vietnamese, Japanese bakery, garden center.
+Sectors covered: bakery, florist, clothing boutique, bookbinding studio, pottery classes, bike shop, canvas/marine upholstery, music lessons, pet grooming, ice cream, driving school, martial arts, local business directory, commercial cleaning, bookshop.
 
 ## What the report covers (`index.html`)
 
-The report explains the project, lists the five most common problems found across all 21 audits (with real examples and fixes), and lists every business audited. All 21 individual audit PDFs are in `audits/` for verification.
+The report explains the project, lists the five most common problems found across all 16 audits (with real examples and fixes), and lists every business audited. All 16 individual audit PDFs are in `audits/` for verification.
 
 ## GitHub Pages
 
