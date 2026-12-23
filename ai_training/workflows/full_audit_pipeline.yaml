@@ -1,0 +1,224 @@
+# Full Audit Pipeline - Machine-Readable Workflow Definition
+# This YAML defines the complete end-to-end audit process for AI agents
+
+pipeline:
+  name: "small_business_website_audit"
+  version: "1.0"
+  description: "Complete pipeline from business discovery to outreach and PDF generation"
+
+stages:
+  - name: "discovery"
+    description: "Find candidate small businesses from configured sources"
+    module: "src.discovery"
+    functions:
+      - "discover_businesses"
+      - "ingest_candidates"
+    inputs:
+      - "AUDIT_DISCOVERY_SOURCES" (JSON list of directory sources)
+      - "AUDIT_DISCOVERY_WEB_SEARCH" (enable Bing search)
+      - "AUDIT_DISCOVERY_OFFLINE" (skip live requests)
+      - "AUDIT_MAX_NEW_PROSPECTS" (limit)
+    outputs:
+      - "businesses" table: new candidate rows with status="discovered"
+    constraints:
+      - "No placeholder hosts (example.com rejected)"
+      - "Deduplication by website URL"
+      - "Respect robots.txt if configured"
+
+  - name: "qualification"
+    description: "Verify business is small, independent, and has accessible contact"
+    module: "src.qualification"
+    functions:
+      - "qualify_business"
+      - "verify_contact_channel"
+    inputs:
+      - Business record from discovery
+    outputs:
+      - Updated business status: "qualified" or "rejected" with reason
+      - Contact channel verified and stored
+    criteria:
+      - "Plausibly small and independent (1-3 locations, owner named)"
+      - "Direct business email or contact form (not corporate HQ)"
+      - "Independent branding and local/specialist positioning"
+
+  - name: "research"
+    description: "Deep website crawl with evidence capture"
+    module: "src.research"
+    functions:
+      - "research_business"
+      - "crawl_website"
+      - "capture_evidence"
+    inputs:
+      - Qualified business record
+      - "AUDIT_CRAWL_LIMIT" (max pages, default 25)
+      - "AUDIT_CRAWL_DEPTH" (max depth, default 3)
+    outputs:
+      - "research_runs" table
+      - "pages" table with HTML/content
+      - "evidence" table with quotes, URLs, hashes
+    features:
+      - "SSRF-safe HTTP fetching"
+      - "Optional browser rendering (Playwright)"
+      - "Evidence hashing for immutability"
+
+  - name: "quality_control"
+    description: "Five-stage AI quality control pipeline"
+    module: "src.quality_control"
+    stages:
+      - name: "A_researcher"
+        description: "Evidence-based candidate issues grounded in inspected pages"
+        model: "AUDIT_AI_PRIMARY_MODEL"
+        prompt_file: "prompts/qc_researcher.md"
+        output_schema: "schemas/qc_researcher_output.json"
+        max_retries: 1
+      
+      - name: "B_strategist"
+        description: "Practical fixes with owner verification steps"
+        model: "AUDIT_AI_FIX_MODEL"
+        prompt_file: "prompts/qc_strategist.md"
+        output_schema: "schemas/qc_strategist_output.json"
+        max_retries: 1
+      
+      - name: "C_reviewer"
+        description: "Adversarial reviewer - tries to disprove issue/fix"
+        model: "AUDIT_AI_REVIEWER_MODEL"
+        prompt_file: "prompts/qc_reviewer.md"
+        output_schema: "schemas/qc_reviewer_output.json"
+        max_retries: 1
+      
+      - name: "D_recheck"
+        description: "Independent evidence recheck - fresh live page visit"
+        model: "AUDIT_AI_PRIMARY_MODEL"
+        prompt_file: "prompts/qc_recheck.md"
+        output_schema: "schemas/qc_recheck_output.json"
+        max_retries: 1
+      
+      - name: "E_selection"
+        description: "Final selection - max 3 strong distinct recommendations"
+        deterministic: true
+        criteria:
+          - "Grounded in observed evidence"
+          - "Survives adversarial review"
+          - "Passes fresh recheck"
+          - "Max 3 per business"
+          - "Distinct issue categories"
+    outputs:
+      - "fix_recommendations" table with status="approved"
+      - "audit_snapshots" immutable record (append-only)
+
+  - name: "outreach"
+    description: "Personalized drafting and human-guarded sending"
+    module: "src.outreach"
+    functions:
+      - "draft_outreach"
+      - "send_draft_now"
+      - "send_all_ready"
+    inputs:
+      - Approved fix recommendations
+      - Business contact info
+    outputs:
+      - "outreach_drafts" table (status: awaiting_approval/ready_to_send/sent)
+    constraints:
+      - "Drafts are NOT sends - human click required"
+      - "Daily caps: AUDIT_MAX_COLD_OUTREACH_PER_DAY (default 3)"
+      - "DNC/bounced/replied businesses blocked"
+      - "Gmail Drafts mirror with stable Message-ID"
+      - "Sent sync records actual Gmail-sent content"
+
+  - name: "pdf_generation"
+    description: "Business-specific audit PDF from immutable snapshot"
+    module: "src.pdf"
+    functions:
+      - "generate_audit_pdf"
+      - "qa_pdf"
+    inputs:
+      - Latest audit_snapshot (immutable, zero live fetch)
+      - "AUDIT_PDF_FROM_SNAPSHOT" (default true)
+    outputs:
+      - Versioned PDF under "private/pdfs/"
+      - QA pass/fail record
+    format:
+      - "Standardized 3-page A4 layout"
+      - "Per-business accent color"
+      - "Issue structure: What's the issue / Why it matters / What I recommend / Alternative"
+
+  - name: "conversations"
+    description: "Reply handling and threaded responses"
+    module: "src.conversations"
+    functions:
+      - "sync_inbox"
+      - "classify_reply"
+      - "draft_reply"
+    features:
+      - "Rule-first classification (zero AI for obvious replies)"
+      - "Positive replies: attach snapshot PDF, draft threaded reply"
+      - "DNC/Unsubscribe: mark do_not_contact, cancel cold mirrors"
+
+  - name: "impact_tracking"
+    description: "Conservative impact measurement"
+    module: "src.impact"
+    sources:
+      - "Observed replies (positive/negative)"
+      - "Bounces"
+      - "Manual tags (source=manual)"
+    principle: "Never claim delivery without explicit evidence"
+
+configuration:
+  ai_provider:
+    env: "AUDIT_AI_PROVIDER"
+    options: ["opencode", "openrouter", "mock"]
+    models:
+      primary: "AUDIT_AI_PRIMARY_MODEL"
+      fix: "AUDIT_AI_FIX_MODEL"
+      reviewer: "AUDIT_AI_REVIEWER_MODEL"
+    caps:
+      daily_requests: "AUDIT_AI_DAILY_REQUEST_LIMIT (default 50)"
+      per_business: "AUDIT_AI_MAX_REQUESTS_PER_BUSINESS (default 7)"
+      cost_per_business: "AUDIT_AI_MAX_COST_PER_BUSINESS"
+      daily_budget: "AUDIT_AI_MAX_DAILY_BUDGET"
+  
+  email:
+    provider: "AUDIT_EMAIL_PROVIDER (none/imap_smtp/mock)"
+    send_enabled: "AUDIT_EMAIL_SEND_ENABLED"
+    daily_caps:
+      total: "AUDIT_MAX_OUTREACH_PER_DAY (default 5)"
+      cold: "AUDIT_MAX_COLD_OUTREACH_PER_DAY (default 3)"
+      replies: "AUDIT_MAX_REPLIES_PER_DAY (default 5)"
+  
+  discovery:
+    offline: "AUDIT_DISCOVERY_OFFLINE"
+    web_search: "AUDIT_DISCOVERY_WEB_SEARCH"
+    max_prospects: "AUDIT_MAX_NEW_PROSPECTS"
+
+  scheduling:
+    cron_reboot: "./scripts/start-audit.sh"
+    cron_daily: "0 9 * * * Europe/London"
+    command: "python3 -m src.app run-daily"
+
+key_principles:
+  - "No fabricated results - AI failures stop safely"
+  - "Evidence-first - every fix grounded in observed page evidence"
+  - "Drafts != sends - explicit human action required"
+  - "Immutable snapshots = source of truth for PDFs"
+  - "Rule-first replies - deterministic classification"
+  - "Impact honesty - only observed replies/bounces count"
+  - "No private data in git - .env, private/ gitignored"
+
+database_schema:
+  tables:
+    - businesses
+    - research_runs
+    - pages
+    - evidence
+    - candidate_issues
+    - fix_recommendations
+    - audit_snapshots
+    - outreach_drafts
+    - messages
+    - conversations
+    - replies
+    - impact_events
+    - do_not_contact
+    - ai_request_log
+    - audit_jobs
+    - portfolio_snapshots

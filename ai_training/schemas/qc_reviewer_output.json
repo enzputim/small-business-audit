@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "QC Reviewer Output",
+  "type": "object",
+  "required": ["review"],
+  "properties": {
+    "review": {
+      "type": "object",
+      "required": ["issue_id", "fix_id", "verdict", "challenges", "strengths", "required_revisions", "confidence"],
+      "properties": {
+        "issue_id": {"type": "string", "pattern": "^issue_[a-z0-9]{12}$"},
+        "fix_id": {"type": "string", "pattern": "^fix_[a-z0-9]{12}$"},
+        "verdict": {"type": "string", "enum": ["approve", "reject", "needs_revision"]},
+        "challenges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "argument", "severity"],
+            "properties": {
+              "type": {"type": "string", "enum": ["evidence_insufficient", "already_solved", "fix_mismatch", "unrealistic", "assumption_flaw", "other"]},
+              "argument": {"type": "string", "maxLength": 500},
+              "counter_evidence": {"type": "string", "maxLength": 500},
+              "severity": {"type": "string", "enum": ["fatal", "major", "minor"]}
+            }
+          }
+        },
+        "strengths": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 300}
+        },
+        "required_revisions": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 300}
+        },
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]}
+      }
+    }
+  }
+}
