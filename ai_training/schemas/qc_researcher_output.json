@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "QC Researcher Output",
+  "type": "object",
+  "required": ["candidate_issues"],
+  "properties": {
+    "candidate_issues": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["issue_id", "title", "category", "customer_task_affected", "evidence", "existing_solution_checked", "severity", "confidence"],
+        "properties": {
+          "issue_id": {"type": "string", "pattern": "^issue_[a-z0-9]{12}$"},
+          "title": {"type": "string", "maxLength": 100},
+          "category": {"type": "string", "enum": ["contradictory_info", "missing_contact", "unclear_cta", "outdated_trust", "buried_policy", "other"]},
+          "customer_task_affected": {"type": "string", "maxLength": 200},
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": ["url", "quote", "hash", "observation"],
+              "properties": {
+                "url": {"type": "string", "format": "uri"},
+                "quote": {"type": "string", "maxLength": 500},
+                "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "observation": {"type": "string", "maxLength": 300}
+              }
+            }
+          },
+          "existing_solution_checked": {"type": "string", "maxLength": 500},
+          "severity": {"type": "string", "enum": ["high", "medium", "low"]},
+          "confidence": {"type": "string", "enum": ["high", "medium", "low"]}
+        }
+      }
+    }
+  }
+}
