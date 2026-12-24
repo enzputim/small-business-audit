@@ -96,7 +96,10 @@
     .intro-links a + a { margin-left: 10px; }
     .intro-links .sep { margin: 0 4px; }
 
-    .section { padding: 46px 0 50px; border-top: 1px solid var(--rule); }
+    .band { padding: 44px 0 48px; border-top: 1px solid var(--rule); }
+    #report { padding: 38px 0 42px; background: var(--white); }
+    #audits { padding: 50px 0 56px; background: var(--paper); }
+    #method { padding: 42px 0 46px; background: var(--white); }
     .section-head { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
     h2 {
       margin: 0;
@@ -169,7 +172,10 @@
       nav { gap: 16px; font-size: .8rem; flex-wrap: wrap; }
       .intro { padding: 46px 0 38px; }
       .intro p { font-size: 1rem; }
-      .section { padding: 34px 0 38px; }
+      .band { padding: 34px 0 38px; }
+      #report { padding: 30px 0 34px; }
+      #audits { padding: 36px 0 40px; }
+      #method { padding: 32px 0 36px; }
       .section-head { display: block; }
       .section-head h2 { margin-bottom: 16px; }
       .audit-row {
@@ -207,24 +213,27 @@
       <p class="intro-links"><a href="./audit-report.pdf">Read the combined report (PDF)</a> <span class="sep">or</span> <a href="#audits">browse the individual audits</a></p>
     </section>
 
-    <section class="wrap section" id="report">
-      <div class="section-head">
-        <h2>Combined report</h2>
-        <div class="section-body">
-          <p>The combined PDF covers the review approach, the problems that came up across several businesses, and examples of the fixes I recommended. Each business also has its own report with the full detail.</p>
-          <p><a href="./audit-report.pdf">Open the combined report (PDF)</a> · <a href="https://github.com/enzputim/small-business-audit">Reports and source on GitHub</a></p>
+    <section class="band" id="report">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Combined report</h2>
+          <div class="section-body">
+            <p>The combined PDF covers the review approach, the problems that came up across several businesses, and examples of the fixes I recommended. Each business also has its own report with the full detail.</p>
+            <p><a href="./audit-report.pdf">Open the combined report (PDF)</a> · <a href="https://github.com/enzputim/small-business-audit">Reports and source on GitHub</a></p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="wrap section" id="audits">
-      <div class="section-head">
-        <h2>Individual audits</h2>
-        <div class="section-body">
-          <p>Sixteen businesses across a range of sectors and locations. Each link opens that business's PDF report.</p>
+    <section class="band" id="audits">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Individual audits</h2>
+          <div class="section-body">
+            <p>Sixteen businesses across a range of sectors and locations. Each link opens that business's PDF report.</p>
+          </div>
         </div>
-      </div>
-      <ul class="audit-list">
+        <ul class="audit-list">
         <li><a class="audit-row" href="./audits/Andrew%20Walker%20Ceramics%20%E2%80%94%20Website%20Review.pdf"><span class="audit-name">Andrew Walker Ceramics</span><span class="audit-meta">Pottery classes · Sheffield, UK</span><span class="audit-file">PDF</span></a></li>
         <li><a class="audit-row" href="./audits/Billy%27s%20Bikes%20%E2%80%94%20Website%20Review.pdf"><span class="audit-name">Billy's Bikes</span><span class="audit-meta">Bike shop and servicing · Bristol, UK</span><span class="audit-file">PDF</span></a></li>
         <li><a class="audit-row" href="./audits/Biscuit%20Clothing%20%E2%80%94%20Website%20Review.pdf"><span class="audit-name">Biscuit Clothing</span><span class="audit-meta">Clothing boutique · Edinburgh and Glasgow, UK</span><span class="audit-file">PDF</span></a></li>
@@ -241,19 +250,22 @@
         <li><a class="audit-row" href="./audits/Sunshine%20Locals%20%E2%80%94%20Website%20Review%20%281%29.pdf"><span class="audit-name">Sunshine Locals</span><span class="audit-meta">Local business directory · 3020 area</span><span class="audit-file">PDF</span></a></li>
         <li><a class="audit-row" href="./audits/The%20Clean%20Finatics%20Ltd.%20%E2%80%94%20Website%20Review%20%281%29.pdf"><span class="audit-name">The Clean Finatics Ltd.</span><span class="audit-meta">Commercial cleaning · Whangarei, NZ</span><span class="audit-file">PDF</span></a></li>
         <li><a class="audit-row" href="./audits/The%20Secret%20Kingdoms%20%E2%80%94%20Website%20Review%20%281%29.pdf"><span class="audit-name">The Secret Kingdoms</span><span class="audit-meta">English-language bookshop · Madrid, Spain</span><span class="audit-file">PDF</span></a></li>
-      </ul>
+        </ul>
+      </div>
     </section>
 
-    <section class="wrap section" id="method">
-      <div class="section-head">
-        <h2>How I reviewed the sites</h2>
-        <div class="section-body">
-          <p>Every review follows the same process, while keeping the findings specific to the business.</p>
-          <ol class="method-list">
-            <li><strong>Follow the customer journey.</strong> I go through the pages where someone decides whether to buy, book, visit or get in touch, noting what they see and where they get stuck.</li>
-            <li><strong>Check the evidence.</strong> Each point is tied to something visible on a specific page, not a general opinion about design.</li>
-            <li><strong>Write a practical fix.</strong> I explain why the issue matters and what the owner can change in their current site editor. A second option is included only when it is genuinely different.</li>
-          </ol>
+    <section class="band" id="method">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>How I reviewed the sites</h2>
+          <div class="section-body">
+            <p>Every review follows the same process, while keeping the findings specific to the business.</p>
+            <ol class="method-list">
+              <li><strong>Follow the customer journey.</strong> I go through the pages where someone decides whether to buy, book, visit or get in touch, noting what they see and where they get stuck.</li>
+              <li><strong>Check the evidence.</strong> Each point is tied to something visible on a specific page, not a general opinion about design.</li>
+              <li><strong>Write a practical fix.</strong> I explain why the issue matters and what the owner can change in their current site editor. A second option is included only when it is genuinely different.</li>
+            </ol>
+          </div>
         </div>
       </div>
     </section>
