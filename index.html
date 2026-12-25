@@ -53,7 +53,15 @@
     a:hover { color: var(--accent); text-decoration-color: currentColor; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-    .site-header { border-bottom: 2px solid var(--ink); background: var(--paper); }
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 2px solid var(--ink);
+      background: rgba(246, 246, 243, .95);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
     .header-inner {
       min-height: 68px;
       display: flex;
@@ -67,9 +75,23 @@
       letter-spacing: -.01em;
       text-decoration: none;
     }
-    nav { display: flex; gap: 22px; font-size: .85rem; }
-    nav a { text-decoration: none; color: var(--muted); }
-    nav a:hover { color: var(--accent); }
+    nav { display: flex; gap: 8px; align-items: center; font-size: .82rem; }
+    nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .55);
+      color: var(--ink);
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    nav a:hover { color: var(--accent); border-color: var(--accent); background: var(--white); }
+    nav a[aria-current] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 
     .intro { padding: 68px 0 56px; }
     h1 {
@@ -96,7 +118,8 @@
     .intro-links a + a { margin-left: 10px; }
     .intro-links .sep { margin: 0 4px; }
 
-    .band { padding: 50px 0 56px; border-top: 1px solid var(--ink); }
+    .band { padding: 50px 0 56px; border-top: 1px solid var(--ink); scroll-margin-top: 80px; }
+    #top { scroll-margin-top: 80px; }
     .section-head { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
     h2 {
       margin: 0;
@@ -161,12 +184,15 @@
       .wrap { width: min(100% - 32px, var(--max)); }
       .header-inner {
         min-height: 0;
-        padding: 13px 0;
+        padding: 11px 0;
         flex-direction: column;
         align-items: flex-start;
-        gap: 6px;
+        gap: 8px;
       }
-      nav { gap: 16px; font-size: .8rem; flex-wrap: wrap; }
+      .site-name { font-size: .9rem; }
+      nav { gap: 6px; font-size: .74rem; flex-wrap: wrap; }
+      nav a { min-height: 30px; padding: 0 9px; }
+      .band, #top { scroll-margin-top: 98px; }
       .intro { padding: 46px 0 38px; }
       .intro p { font-size: 1rem; }
       .band { padding: 36px 0 42px; }
@@ -193,8 +219,8 @@
     <div class="wrap header-inner">
       <a class="site-name" href="#top">Small-Business Website Audits</a>
       <nav aria-label="Main navigation">
-        <a href="#audits">Audits</a>
         <a href="#report">Combined report</a>
+        <a href="#audits">Audits</a>
         <a href="#method">Method</a>
       </nav>
     </div>
@@ -271,5 +297,26 @@
       <p>By Enzo · <a href="mailto:enzputim@gmail.com">enzputim@gmail.com</a> · <a href="https://github.com/enzputim/small-business-audit">GitHub</a></p>
     </div>
   </footer>
+
+  <script>
+    const navLinks = Array.from(document.querySelectorAll('.site-header nav a'));
+    const sections = navLinks.map(link => document.querySelector(link.getAttribute('href')));
+
+    function updateActiveSection() {
+      const threshold = window.innerHeight * 0.35;
+      let currentId = null;
+      for (const section of sections) {
+        if (section && section.getBoundingClientRect().top <= threshold) currentId = section.id;
+      }
+      for (const link of navLinks) {
+        if (link.getAttribute('href') === '#' + currentId) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    }
+
+    window.addEventListener('scroll', updateActiveSection, { passive: true });
+    window.addEventListener('resize', updateActiveSection);
+    updateActiveSection();
+  </script>
 </body>
 </html>
