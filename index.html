@@ -28,7 +28,6 @@
       --muted: #5d656b;
       --paper: #f6f6f3;
       --white: #ffffff;
-      --accent: #a63e2e;
       --rule: #d6d8d4;
       --max: 1040px;
     }
@@ -50,8 +49,8 @@
       text-decoration-thickness: 1px;
       text-underline-offset: 4px;
     }
-    a:hover { color: var(--accent); text-decoration-color: currentColor; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a:hover { color: var(--ink); text-decoration-color: currentColor; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
     .site-header {
       position: sticky;
@@ -126,15 +125,6 @@
       font-size: 1.08rem;
       color: var(--muted);
     }
-    .intro .intro-links {
-      margin-top: 26px;
-      font-size: .95rem;
-      color: var(--muted);
-    }
-    .intro-links a { color: var(--ink); font-weight: 600; }
-    .intro-links a + a { margin-left: 10px; }
-    .intro-links .sep { margin: 0 4px; }
-
     .band { padding: 50px 0 56px; border-top: 1px solid var(--ink); scroll-margin-top: 80px; }
     #top { scroll-margin-top: 80px; }
     .section-head { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -171,9 +161,9 @@
       text-decoration-color: var(--rule);
       text-underline-offset: 4px;
     }
-    .audit-row:hover .audit-name { color: var(--accent); text-decoration-color: currentColor; }
+    .audit-row:hover .audit-name { color: var(--ink); text-decoration-color: currentColor; }
     .audit-meta { color: var(--muted); font-size: .86rem; }
-    .audit-file { color: var(--accent); font-size: .76rem; font-weight: 600; }
+    .audit-file { color: var(--muted); font-size: .76rem; font-weight: 600; }
 
     .method-list {
       margin: 22px 0 0;
@@ -182,7 +172,7 @@
     }
     .method-list li { padding: 0 0 14px 6px; color: var(--muted); }
     .method-list li:last-child { padding-bottom: 0; }
-    .method-list li::marker { color: var(--accent); font-weight: 600; }
+    .method-list li::marker { color: var(--muted); font-weight: 600; }
     .method-list strong { color: var(--ink); font-weight: 600; }
 
     footer { border-top: 1px solid var(--ink); padding: 26px 0 38px; }
@@ -195,7 +185,7 @@
     }
     footer p { margin: 0; }
     footer a { color: var(--muted); }
-    footer a:hover { color: var(--accent); }
+    footer a:hover { color: var(--ink); }
 
     @media (max-width: 760px) {
       .wrap { width: min(100% - 32px, var(--max)); }
@@ -246,8 +236,7 @@
   <main id="top">
     <section class="wrap intro">
       <h1>Website audits for 16 independent businesses</h1>
-      <p>I reviewed each site as a customer would, documented three specific issues per business, and suggested fixes the owner can make in their current website editor. The individual reports are listed below, alongside a combined report.</p>
-      <p class="intro-links"><a href="./audit-report.pdf">Read the combined report (PDF)</a> <span class="sep">or</span> <a href="#audits">browse the individual audits</a></p>
+      <p>I reviewed each site as a customer would, documented three specific issues per business, and suggested fixes the owner can make in their current website editor. The combined report and the individual reports are below.</p>
     </section>
 
     <section class="band" id="report">
