@@ -37,8 +37,9 @@ See [AUDIT_PROCESS.md](AUDIT_PROCESS.md), [BUSINESS_FINDER.md](BUSINESS_FINDER.m
 ```text
 .
 ├── README.md
-├── index.html             # GitHub Pages PDF viewer
-├── audit-report.pdf       # Main portfolio report shown by the viewer
+├── index.html             # GitHub Pages portfolio page
+├── audit-report.pdf       # Main portfolio report
+├── src/audit-report.html  # Source document for the main report
 ├── AUDIT_PROCESS.md
 ├── BUSINESS_FINDER.md
 ├── FIX_STANDARDS.md
@@ -47,15 +48,15 @@ See [AUDIT_PROCESS.md](AUDIT_PROCESS.md), [BUSINESS_FINDER.md](BUSINESS_FINDER.m
 
 ## Updating the published report
 
-GitHub Pages uses `index.html` as the site entry point. It embeds `audit-report.pdf`.
+GitHub Pages uses `index.html` as the site entry point. It links to `audit-report.pdf` and the individual audit PDFs.
 
-To publish a revised main report:
+The main report source is `src/audit-report.html`. To rebuild it:
 
-1. Replace `audit-report.pdf` with the new PDF, keeping the same filename.
-2. Commit the change to `main`.
-3. Wait for GitHub Pages to publish, then refresh the live page.
+```bash
+weasyprint src/audit-report.html audit-report.pdf
+```
 
-**Do not generate the PDF from `index.html`:** that file is now a PDF viewer, not the source document. Keep the individual PDFs in `audits/` in sync with the count and list in the main report.
+Then commit the updated PDF to `main` and wait for GitHub Pages to publish. **Do not generate the PDF from `index.html`:** that file is the portfolio page, not the report source. Keep the individual PDFs in `audits/` in sync with the count and list in the main report.
 
 ## Separate automation prototype
 

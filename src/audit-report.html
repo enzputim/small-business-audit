@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Small-Business Website Audit Report</title>
+<style>
+  @font-face {
+    font-family: "Newsreader";
+    font-style: normal;
+    font-weight: 400 700;
+    src: url("../fonts/newsreader-latin.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Libre Franklin";
+    font-style: normal;
+    font-weight: 400 700;
+    src: url("../fonts/libre-franklin-latin.woff2") format("woff2");
+  }
+
+  @page {
+    size: A4;
+    margin: 18mm 17mm 17mm;
+    @bottom-left {
+      content: "Small-Business Website Audit Report · Enzo · enzputim@gmail.com";
+      font-family: "Libre Franklin", sans-serif;
+      font-size: 7pt;
+      color: #6a7177;
+    }
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "Libre Franklin", sans-serif;
+      font-size: 7.2pt;
+      color: #6a7177;
+    }
+  }
+  @page cover {
+    margin: 0;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+
+  :root {
+    --ink: #1b1f22;
+    --muted: #5d656b;
+    --rule: #d3d6d2;
+    --paper: #f6f6f3;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 10pt; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Libre Franklin", sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.55;
+  }
+  p { margin: 0 0 2.4mm; }
+  a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 0.5pt; text-underline-offset: 2pt; }
+  h1, h2, h3, h4 { font-family: "Newsreader", Georgia, serif; font-weight: 500; margin: 0; }
+  h2 { font-size: 21pt; line-height: 1.1; letter-spacing: -0.015em; margin-bottom: 4mm; }
+  h3 { font-size: 13pt; line-height: 1.2; letter-spacing: -0.005em; margin-bottom: 1.2mm; }
+  strong { font-weight: 600; }
+
+  .cover {
+    page: cover;
+    width: 210mm;
+    height: 297mm;
+    padding: 24mm 20mm 20mm;
+    background: var(--paper);
+    position: relative;
+    color: var(--ink);
+  }
+  .cover-top {
+    font-size: 8.5pt;
+    color: var(--muted);
+    padding-bottom: 4mm;
+    border-bottom: 1pt solid var(--ink);
+  }
+  .cover h1 {
+    margin-top: 42mm;
+    max-width: 155mm;
+    font-size: 47pt;
+    line-height: 1.0;
+    letter-spacing: -0.025em;
+  }
+  .cover .subtitle {
+    max-width: 130mm;
+    margin: 9mm 0 0;
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 15pt;
+    line-height: 1.4;
+    color: #3e464b;
+  }
+  .cover .bottom {
+    position: absolute;
+    left: 20mm;
+    right: 20mm;
+    bottom: 20mm;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14mm;
+    padding-top: 5mm;
+    border-top: 0.6pt solid var(--ink);
+    font-size: 8.4pt;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .cover .bottom strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 1mm; }
+
+  .page-break { page-break-before: always; }
+  .section { margin-top: 8mm; padding-top: 6mm; border-top: 0.6pt solid var(--rule); }
+  .section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .lede { font-size: 10.5pt; color: #353c41; max-width: 158mm; }
+  .muted { color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; margin: 4mm 0 0; }
+  th {
+    text-align: left;
+    font-family: "Libre Franklin", sans-serif;
+    font-size: 7.4pt;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink);
+    border-bottom: 1pt solid var(--ink);
+    padding: 0 2mm 1.8mm;
+  }
+  td {
+    font-size: 8.4pt;
+    padding: 1.7mm 2mm;
+    border-bottom: 0.5pt solid var(--rule);
+    vertical-align: top;
+  }
+  td:first-child { font-weight: 600; }
+  td.website { color: var(--muted); font-size: 8pt; }
+  .table-note { margin-top: 3mm; font-size: 8pt; color: var(--muted); }
+
+  .steps { margin: 3mm 0 0; padding-left: 5mm; }
+  .steps li { margin-bottom: 3mm; padding-left: 1mm; }
+  .steps li:last-child { margin-bottom: 0; }
+  .steps li::marker { color: var(--muted); font-weight: 600; }
+
+  .check-list { margin: 3mm 0 0; padding-left: 5mm; }
+  .check-list li { margin-bottom: 1.4mm; padding-left: 1mm; }
+  .check-list li:last-child { margin-bottom: 0; }
+  .check-list li::marker { color: var(--muted); }
+
+  .report-parts { margin: 3mm 0 0; padding: 0; list-style: none; }
+  .report-parts li { margin: 0 0 2mm; }
+  .report-parts strong { color: var(--ink); }
+
+  .finding {
+    padding-bottom: 4mm;
+    margin-bottom: 4mm;
+    border-bottom: 0.5pt solid var(--rule);
+    page-break-inside: avoid;
+  }
+  .finding:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+  .finding .businesses {
+    font-size: 7.8pt;
+    color: var(--muted);
+    margin-bottom: 2.5mm;
+  }
+  .finding p { margin-bottom: 1.6mm; }
+  .finding p:last-child { margin-bottom: 0; }
+  .finding p strong { font-weight: 600; }
+
+  .about { page-break-inside: avoid; }
+  .closing {
+    margin-top: 6mm;
+    padding-top: 4mm;
+    border-top: 0.6pt solid var(--rule);
+    font-size: 9.2pt;
+  }
+  .closing p:last-child { margin-bottom: 0; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="cover-top">Small-Business Website Audit Report</div>
+  <h1>16 Small-Business Website Audits</h1>
+  <p class="subtitle">Common problems found across 16 independent business websites, with examples, suggested fixes, and links to the full reviews.</p>
+  <div class="bottom">
+    <div><strong>Prepared by Enzo</strong>enzputim@gmail.com</div>
+    <div><strong>16 audits · 48 findings</strong>github.com/enzputim/small-business-audit</div>
+  </div>
+</section>
+
+<main>
+  <section class="page-break">
+    <h2>What this project is</h2>
+    <p class="lede">I reviewed the websites of 16 independent small businesses as a prospective customer would. Each review records three specific points where the site makes it harder to understand the offer, find information, or take the next step, then suggests a fix the owner can make in the existing website editor.</p>
+    <p>The recurring problems are rarely dramatic. They are small points of friction: a date that contradicts another page, an email link that opens the wrong place, a price with no clear next step, or a policy buried inside a long paragraph.</p>
+    <p>Each business has its own PDF report with the full observations, page references, suggested wording and implementation notes. This combined report covers the approach, the patterns that came up across the set, and the full list of businesses reviewed.</p>
+  </section>
+
+  <section class="section">
+    <h2>Businesses reviewed</h2>
+    <table>
+      <thead>
+        <tr><th>Business</th><th>Website</th><th>Sector</th><th>Location</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Andrew Walker Ceramics</td><td class="website">andrewwalkerceramics.co.uk</td><td>Pottery classes</td><td>Sheffield, UK</td></tr>
+        <tr><td>Billy's Bikes</td><td class="website">billysbikes.co.uk</td><td>Bike shop / servicing</td><td>Bristol, UK</td></tr>
+        <tr><td>Biscuit Clothing</td><td class="website">biscuitclothing.co.uk</td><td>Clothing boutique</td><td>Edinburgh &amp; Glasgow, UK</td></tr>
+        <tr><td>Black Fox Bindery</td><td class="website">blackfoxbindery.com</td><td>Bookbinding studio</td><td>North London, UK</td></tr>
+        <tr><td>Bob's Canvas Shop</td><td class="website">rob-sorg-dn8c.squarespace.com</td><td>Canvas &amp; marine upholstery</td><td>Santa Barbara &amp; Goleta, CA</td></tr>
+        <tr><td>Insight Music School</td><td class="website">insightmusicschool.com</td><td>Music lessons</td><td>US</td></tr>
+        <tr><td>Jacksonville Pottery Studio</td><td class="website">jaxpottery.com</td><td>Pottery classes</td><td>Jacksonville, FL</td></tr>
+        <tr><td>Just In Cakes Co.</td><td class="website">justincakesco.com</td><td>Bakery / cakes</td><td>UK</td></tr>
+        <tr><td>Les Fleurs (Bristol)</td><td class="website">lesfleursbristol.co.uk</td><td>Florist</td><td>Bristol, UK</td></tr>
+        <tr><td>Mom's Pet Grooming</td><td class="website">momspetgroomingva.com</td><td>Pet grooming</td><td>Fairfax Station, VA</td></tr>
+        <tr><td>Nibbles Ice Cream</td><td class="website">nibblesicecream.com</td><td>Ice cream shop</td><td>Higgins Lake, MI</td></tr>
+        <tr><td>Safe Roads Driver Training</td><td class="website">saferoadstraining.com</td><td>Driving school</td><td>Ottawa Valley, ON</td></tr>
+        <tr><td>St. Joseph Brazilian Jiu Jitsu &amp; MMA</td><td class="website">sjbjjmma.com</td><td>Martial arts</td><td>St. Joseph</td></tr>
+        <tr><td>Sunshine Locals</td><td class="website">sunshinelocals.wixsite.com/3020</td><td>Local business directory</td><td>3020 area</td></tr>
+        <tr><td>The Clean Finatics Ltd.</td><td class="website">thecleanfinatics.com</td><td>Commercial cleaning</td><td>Whangarei, NZ</td></tr>
+        <tr><td>The Secret Kingdoms</td><td class="website">thesecretkingdoms.net</td><td>English-language bookshop</td><td>Madrid, Spain</td></tr>
+      </tbody>
+    </table>
+    <p class="table-note">Three findings were recorded for each business, for 48 findings in total.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>How I reviewed the sites</h2>
+    <p>Every review follows the same process, so findings stay comparable across different businesses and website platforms.</p>
+    <ol class="steps">
+      <li><strong>Follow the customer journey.</strong> I browse the live site as a customer would: homepage, navigation, relevant detail pages, then the main action — buy, book, visit or get in touch. I note what is visible and where the path becomes unclear.</li>
+      <li><strong>Check the evidence.</strong> Each finding is tied to a specific page and something visible there. I also check whether the information already exists elsewhere on the site before treating it as missing.</li>
+      <li><strong>Recommend a practical fix.</strong> I explain who is affected and why it matters, then describe the finished change the owner can make in the site's current editor. A second option is included only when it is meaningfully different.</li>
+    </ol>
+    <p>I keep three distinct issues per business. Each must have a clear customer impact and a fix that does not require custom code or a full rebuild.</p>
+
+    <div class="section">
+      <h3>What I check on each site</h3>
+      <ul class="check-list">
+        <li>Whether a visitor can understand the offer, pricing, availability and next step.</li>
+        <li>Whether dates, hours and contact details agree across different pages.</li>
+        <li>Whether email and phone links work and open the right action.</li>
+        <li>Whether returns, delivery, cancellation and other policies are easy to find.</li>
+        <li>Whether the path to buying, booking, visiting or enquiring has avoidable steps or dead ends.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>What each report contains</h2>
+      <p>Each business report uses the same four-part structure for every issue:</p>
+      <ul class="report-parts">
+        <li><strong>What's the issue?</strong> The observation, with the exact page and what a visitor sees there.</li>
+        <li><strong>Why it matters.</strong> The customer question, uncertainty or extra effort the issue creates.</li>
+        <li><strong>What I recommend.</strong> The finished customer-facing result, including where it lives and what wording, links or actions it needs.</li>
+        <li><strong>Alternative.</strong> A second valid approach, only when it is genuinely different and useful.</li>
+      </ul>
+      <p>Where the website platform is clear from the site, the report includes an owner-friendly edit path. Where it is not, the recommendation stays platform-neutral. Suggested wording is labelled as a suggestion.</p>
+    </div>
+  </section>
+
+  <section class="page-break">
+    <h2>Common problems across the audits</h2>
+    <p>Five kinds of issue appeared more than once across the 16 reviews. Every example below was visible on the live site during the review.</p>
+
+    <div class="finding">
+      <h3>1. Contradictory information across pages</h3>
+      <div class="businesses">Just In Cakes Co. · Les Fleurs · Black Fox Bindery</div>
+      <p><strong>What I saw.</strong> Just In Cakes listed Christmas pre-order collection on Fridays and Saturdays on one page, but offered a Monday evening pickup on another. Les Fleurs ran a Mother's Day page under a Valentine's Day URL, with “VALENTINE'S DAY” still in the header. Black Fox Bindery had a live template contact page referencing Raleigh, NC and food recipes alongside its real North London page.</p>
+      <p><strong>Why it matters.</strong> When basic facts disagree, customers have to guess which page is current. For time-sensitive orders such as cakes and flowers, that uncertainty can delay or stop a booking.</p>
+      <p><strong>Suggested fix.</strong> Check dates, hours and contact details across the site and make them consistent. Redirect or remove outdated pages.</p>
+    </div>
+
+    <div class="finding">
+      <h3>2. Missing or broken contact details</h3>
+      <div class="businesses">St. Joseph BJJ &amp; MMA · Billy's Bikes · Insight Music School · The Clean Finatics</div>
+      <p><strong>What I saw.</strong> St. Joseph BJJ linked its email as https://stjoebjj@gmail.com, so clicking it opened a browser error instead of an email draft. Billy's Bikes had a misspelled email (bilysbikes…) on its About page. The Clean Finatics showed two different email addresses in its header and footer. Insight Music School's contact page showed only an email, with no city or lesson format.</p>
+      <p><strong>Why it matters.</strong> A broken or inconsistent contact route is a silent dead end. A visitor who cannot reach the business may simply leave.</p>
+      <p><strong>Suggested fix.</strong> Test every email and phone link. Use one consistent email address everywhere. Make emails open a draft with mailto: and phone numbers open a call with tel:.</p>
+    </div>
+
+    <div class="finding">
+      <h3>3. No clear next step on pricing or service pages</h3>
+      <div class="businesses">Mom's Pet Grooming · Safe Roads Driver Training · Billy's Bikes · Nibbles Ice Cream</div>
+      <p><strong>What I saw.</strong> Mom's Pet Grooming showed weight-based grooming rates but no button to book at that price. Safe Roads Driver Training listed private lesson rates on its Registration page but not on its Private Lessons page. Billy's Bikes advertised a 3-month service and Bike Fitting but priced neither. Nibbles Ice Cream highlighted its vegan menu as plain text instead of a link or button.</p>
+      <p><strong>Why it matters.</strong> A visitor who is ready to act has to work out what to do next. Extra steps at that point can lose the enquiry.</p>
+      <p><strong>Suggested fix.</strong> Put a booking button or phone number beside each price. Show prices on every page that describes the service. Make key calls to action look and work like links or buttons.</p>
+    </div>
+
+    <div class="finding">
+      <h3>4. Outdated trust signals</h3>
+      <div class="businesses">Sunshine Locals · The Clean Finatics · Mom's Pet Grooming · Nibbles Ice Cream</div>
+      <p><strong>What I saw.</strong> Sunshine Locals still showed “©2019” in its footer, and The Clean Finatics showed “©2021”. Mom's Pet Grooming had a misspelled menu item (“Gallary”) and default template tab titles (“My Site 2”). Nibbles Ice Cream had leftover template slugs (/projects-3) and tab titles (“TEAM WADE | Mysite”).</p>
+      <p><strong>Why it matters.</strong> Small template leftovers can make an active business look neglected. That matters most for services where customers are judging whether the business is established and attentive.</p>
+      <p><strong>Suggested fix.</strong> Update footer years, replace template titles and placeholder text, and tidy page slugs so they match the business.</p>
+    </div>
+
+    <div class="finding">
+      <h3>5. Buried or unclear policies</h3>
+      <div class="businesses">Biscuit Clothing · Just In Cakes Co. · Jacksonville Pottery Studio</div>
+      <p><strong>What I saw.</strong> Biscuit Clothing's Evri courier warning sat inside a dense paragraph on its Returns page, and its faulty-goods section still cited repealed 2000 regulations. Just In Cakes had conflicting Christmas collection hours between its contact page and its /christmas page. Jacksonville Pottery told beginners to use the contact button instead of linking to its live /book-now page.</p>
+      <p><strong>Why it matters.</strong> Important conditions are easy to miss when buried in prose. Conflicting holiday details can create avoidable questions, disputes or missed bookings.</p>
+      <p><strong>Suggested fix.</strong> Move key warnings into short bullets near the relevant form or address. Check that policy wording is current. Link directly to live booking pages and remove sold-out items from prominent sections.</p>
+    </div>
+  </section>
+
+  <section class="section about">
+    <h2>About the individual reports</h2>
+    <p>The combined report is an overview. The supporting reports go business by business: each is a short PDF with three issues, the evidence for each one, the customer impact, and a practical recommendation for the site owner.</p>
+    <p>The full set is in the <code>audits/</code> folder of the repository, alongside this report. The project page links to every individual report and to the source files.</p>
+    <div class="closing">
+      <p><strong>Small-Business Website Audit Portfolio</strong><br>
+      Prepared by Enzo · enzputim@gmail.com<br>
+      github.com/enzputim/small-business-audit</p>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>
