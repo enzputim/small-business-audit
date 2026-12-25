@@ -70,23 +70,13 @@
       gap: 24px;
     }
     .site-name {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
       color: var(--ink);
       font-family: "Newsreader", Georgia, serif;
-      font-size: 1.08rem;
+      font-size: 1.2rem;
       font-weight: 600;
       line-height: 1;
       letter-spacing: -.01em;
       text-decoration: none;
-    }
-    .site-name::before {
-      content: "";
-      flex: none;
-      width: 9px;
-      height: 9px;
-      background: var(--accent);
     }
     .site-name:hover { color: var(--ink); }
     nav {
@@ -211,16 +201,15 @@
       .wrap { width: min(100% - 32px, var(--max)); }
       .header-inner {
         min-height: 0;
-        padding: 12px 0;
+        padding: 13px 0;
         flex-direction: column;
-        align-items: flex-start;
-        gap: 10px;
+        align-items: stretch;
+        gap: 11px;
       }
-      .site-name { gap: 8px; font-size: .96rem; }
-      .site-name::before { width: 8px; height: 8px; }
-      nav { gap: 2px; padding: 3px; font-size: .74rem; }
-      nav a { min-height: 30px; padding: 0 10px; }
-      .band, #top { scroll-margin-top: 94px; }
+      .site-name { font-size: 1.12rem; }
+      nav { width: 100%; gap: 3px; padding: 4px; font-size: .78rem; }
+      nav a { flex: 1; min-height: 34px; padding: 0 6px; }
+      .band, #top { scroll-margin-top: 102px; }
       .intro { padding: 46px 0 38px; }
       .intro p { font-size: 1rem; }
       .band { padding: 36px 0 42px; }
