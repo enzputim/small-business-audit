@@ -1,16 +1,16 @@
 # Small-Business Website Audit Portfolio
 
-A portfolio of **16 small-business website reviews**, covering **48 prioritised findings** and practical, owner-friendly fixes. Each review examines the customer journey on a real business website and explains what was observed, why it may create friction, and how the business could improve it using its existing site editor.
+A portfolio of **21 small-business website reviews**, covering **63 prioritised findings** and practical, owner-friendly fixes. Each review examines the customer journey on a real business website and explains what was observed, why it may create friction, and how the business could improve it using its existing site editor.
 
 ## View the work
 
-- **[Live portfolio](https://enzputim.github.io/small-business-audit/)** — opens the report PDF.
+- **[Live portfolio](https://enzputim.github.io/small-business-audit/)** — the GitHub Pages project page.
 - **[Main report PDF](audit-report.pdf)** — project overview, methodology, recurring patterns and audited-business list.
-- **[16 individual audit PDFs](audits/)** — the supporting business-by-business reviews.
+- **[21 individual audit PDFs](audits/)** — the supporting business-by-business reviews.
 
 ## What the project demonstrates
 
-- Website research and customer-journey analysis across 16 independent businesses.
+- Website research and customer-journey analysis across 21 independent businesses.
 - Identification of concrete usability, information-architecture, contact and conversion-path friction.
 - Evidence-led recommendations with page references and practical implementation guidance.
 - Consistent report production: three prioritised issues per business, impact explanation, recommended fix and summary.
@@ -43,7 +43,7 @@ See [AUDIT_PROCESS.md](AUDIT_PROCESS.md), [BUSINESS_FINDER.md](BUSINESS_FINDER.m
 ├── AUDIT_PROCESS.md
 ├── BUSINESS_FINDER.md
 ├── FIX_STANDARDS.md
-└── audits/                # 16 individual business audit PDFs
+└── audits/                # 21 individual business audit PDFs
 ```
 
 ## Updating the published report
@@ -62,7 +62,7 @@ Then commit the updated PDF to `main` and wait for GitHub Pages to publish. **Do
 
 The `automation` branch contains a separate Python application exploring business discovery, website research, evidence-based AI quality control, outreach drafting, reply handling, PDF generation and a local dashboard. It is not the application deployed by the GitHub Pages site.
 
-That branch's documentation reports extensive offline/mock testing, but also states that live AI, discovery and email integrations were not verified in that environment. Its public report currently claims 21 audits while its tracked original-audit folder contains 16 PDFs. Treat the automation work as a prototype until the live integrations and missing audit artefacts are independently verified.
+That branch's documentation reports extensive offline/mock testing, but also states that live AI, discovery and email integrations were not verified in that environment. The five additional reviews originally produced there were recovered and reformatted for this portfolio, bringing the main set to 21 businesses and 63 findings. Treat the underlying automation work as a prototype until its live integrations and outputs are independently verified.
 
 ## Project scope and limitations
 
